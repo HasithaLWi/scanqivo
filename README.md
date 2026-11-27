@@ -1,0 +1,85 @@
+# Scanqivo — Smart Barcode & QR Inventory Manager
+
+> **Module:** ITS 2127 – Advanced Mobile Developer (AMD)  
+> **Tech Stack:** React Native (Expo SDK 58), TypeScript, React Context API, Firebase Authentication, Cloud Firestore, Supabase Storage, Expo Camera
+
+Scanqivo is a cross-platform (Android-first) mobile inventory management application that combines **real-time live barcode/QR scanning**, **QR code generation**, **full product CRUD**, **stock movement auditing**, and **cloud-synced product images**.
+
+---
+
+## Key Features
+
+- **Authentication (Firebase Auth):** Registration, email/password login, password reset, persistent sessions via `AsyncStorage`, and profile management.
+- **Dashboard:** Live KPIs (Total Products, Total Scans, Found Rate %, Today's Scans, Total Inventory Value), low-stock alerts, and recent scan activity.
+- **Fast Live Barcode & QR Scanner (`expo-camera`):** Continuous frame scanning (no shutter button needed) with haptic feedback, torch toggle, front/back camera switch, and instant `Found` → Product Details or `Not Found` → Add Product pre-fill.
+- **Product Management (CRUD):** Create, read, update, and delete products with atomic `barcodeIndex` uniqueness checks in Cloud Firestore, category filtering, and live search by name or barcode.
+- **Stock Movement Audit:** Stock In, Stock Out, and Exact Adjustment modal with full `stockMovements` history.
+- **QR Code Generator & Sharing:** Generate `scanqivo://product/{id}` or raw barcode QR codes and export/share as PNG images.
+- **Cloud Image Uploads (Supabase Storage):** Capture product photos via camera or gallery and upload to the `product-images` bucket.
+
+---
+
+## Project Structure
+
+```text
+src/
+├── config/
+│   ├── firebase.ts          # Firebase App, Auth (AsyncStorage), Firestore
+│   └── supabase.ts          # Supabase Storage client
+├── context/
+│   ├── AuthContext.tsx      # Global auth state & actions
+│   └── InventoryContext.tsx # Real-time Firestore listeners & inventory actions
+├── navigation/
+│   └── RootNavigator.tsx    # AuthStack + MainTabs (Home, History, Products, Profile) + Modals
+├── screens/
+│   ├── auth/                # LoginScreen, RegisterScreen, ForgotPasswordScreen
+│   ├── tabs/                # HomeScreen, HistoryScreen, ProductsScreen, ProfileScreen
+│   ├── products/            # ProductDetailsScreen, ProductFormScreen, CodeGeneratorScreen, StockMovementsScreen
+│   └── scanner/             # ScannerScreen (fast live barcode/QR scanner)
+├── services/
+│   ├── productService.ts    # Transactional Firestore CRUD & barcodeIndex
+│   ├── historyService.ts    # Scan history & stock movement listeners/writers
+│   └── storageService.ts    # Supabase Storage upload & cleanup
+├── theme/
+│   └── colors.ts            # Emerald green & white design tokens
+├── types/
+│   └── models.ts            # TypeScript interfaces & navigation param lists
+└── utils/
+    └── formatters.ts        # Currency (LKR) & timestamp formatters
+```
+
+---
+
+## Setup & Installation
+
+### 1. Prerequisites
+- Node.js 20+
+- Expo Go app on Android (for quick development) or EAS CLI (`npm install -g eas-cli`) for APK builds.
+
+### 2. Install Dependencies
+```bash
+npm install
+```
+
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env` and fill in your Firebase and Supabase credentials:
+```bash
+cp .env.example .env
+```
+
+### 4. Firebase & Supabase Setup
+1. **Firebase:** Enable **Email/Password** in Firebase Authentication, create a **Cloud Firestore** database, and deploy [firestore.rules](firestore.rules).
+2. **Supabase:** Create a storage bucket named `product-images` (public read or signed URLs with appropriate RLS policies).
+
+### 5. Run the App
+```bash
+npx expo start
+```
+Scan the QR code with **Expo Go** on Android, or press `a` to launch on an Android emulator.
+
+### 6. Build Android APK (EAS Build)
+```bash
+npx eas login
+npx eas build -p android --profile preview
+```
+The `preview` profile in [eas.json](eas.json) is pre-configured with `"buildType": "apk"`.
