@@ -73,14 +73,25 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <TouchableOpacity
-        style={styles.scanCta}
-        activeOpacity={0.9}
-        onPress={() => router.push('/scanner')}
-      >
-        <Ionicons name="barcode-outline" size={24} color={COLORS.textOnPrimary} />
-        <Text style={styles.scanCtaText}>Scan Product</Text>
-      </TouchableOpacity>
+      <View style={styles.ctaRow}>
+        <TouchableOpacity
+          style={styles.scanCta}
+          activeOpacity={0.9}
+          onPress={() => router.push('/scanner')}
+        >
+          <Ionicons name="barcode-outline" size={24} color={COLORS.textOnPrimary} />
+          <Text style={styles.scanCtaText}>Scan Product</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.genQrCta}
+          activeOpacity={0.9}
+          onPress={() => router.push('/products/code-generator')}
+        >
+          <Ionicons name="qr-code-outline" size={22} color={COLORS.primaryDark} />
+          <Text style={styles.genQrCtaText}>New QR</Text>
+        </TouchableOpacity>
+      </View>
 
       {stats.lowStockCount > 0 ? (
         <TouchableOpacity
@@ -204,7 +215,13 @@ const styles = StyleSheet.create({
   },
   statNumber: { fontSize: 22, fontWeight: '800', color: COLORS.textPrimary },
   statLabel: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
+  ctaRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+    marginBottom: SPACING.md,
+  },
   scanCta: {
+    flex: 2,
     backgroundColor: COLORS.primary,
     height: 54,
     borderRadius: RADIUS.full,
@@ -213,9 +230,21 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 10,
     elevation: 3,
-    marginBottom: SPACING.md,
   },
-  scanCtaText: { color: COLORS.textOnPrimary, fontSize: 17, fontWeight: '700' },
+  scanCtaText: { color: COLORS.textOnPrimary, fontSize: 16, fontWeight: '700' },
+  genQrCta: {
+    flex: 1,
+    backgroundColor: COLORS.surface,
+    height: 54,
+    borderRadius: RADIUS.full,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  genQrCtaText: { color: COLORS.primaryDark, fontSize: 15, fontWeight: '700' },
   alertBanner: {
     flexDirection: 'row',
     alignItems: 'center',

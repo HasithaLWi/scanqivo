@@ -1,5 +1,14 @@
 import React, { useRef, useState } from 'react';
-import { Alert, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Alert,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -8,40 +17,48 @@ import { useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
+type QrMode = 'qr' | 'barcode' | 'custom';
+
+function createNewQrToken(): string {
+  return `SQ-${Date.now().toString(36).toUpperCase()}-${Math.random()
+    .toString(36)
+    .slice(2, 6)
+    .toUpperCase()}`;
+}
+
 export default function CodeGeneratorScreen() {
-  const { productId } = useLocalSearchParams<{ productId: string }>();
+  const { productId } = useLocalSearchParams<{ productId?: string }>();
   const { getProductById } = useInventory();
   const product = productId ? getProductById(productId) : undefined;
-  const [mode, setMode] = useState<'qr' | 'barcode'>('qr');
+
+  const [mode, setMode] = useState<QrMode>(product ? 'qr' : 'custom');
+  const [customValue, setCustomValue] = useState(createNewQrToken);
   const qrRef = useRef<{ toDataURL: (cb: (data: string) => void) => void } | null>(null);
 
-  if (!product) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.missing}>Product not found.</Text>
-      </View>
-    );
-  }
-
   const qrValue =
-    mode === 'qr' ? `scanqivo://product/${product.id}` : product.barcode;
+    mode === 'qr' && product
+      ? `scanqivo://product/${product.id}`
+      : mode === 'barcode' && product
+      ? product.barcode || product.id
+      : customValue.trim() || 'Scanqivo';
 
   const handleShareImage = async () => {
     if (!qrRef.current) {
-      await Share.share({ message: `${product.name} — Code: ${qrValue}` });
+      await Share.share({ message: `${product?.name ?? 'Scanqivo'} — Code: ${qrValue}` });
       return;
     }
 
     qrRef.current.toDataURL(async (base64Data: string) => {
       try {
-        const fileUri = `${FileSystem.cacheDirectory}scanqivo_${product.id}.png`;
+        const fileName = product ? `scanqivo_${product.id}.png` : `scanqivo_qr_${Date.now()}.png`;
+        const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
         await FileSystem.writeAsStringAsync(fileUri, base64Data, {
           encoding: FileSystem.EncodingType.Base64,
         });
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(fileUri, {
             mimeType: 'image/png',
-            dialogTitle: `Share ${product.name} QR Code`,
+            dialogTitle: `Share ${product?.name ?? 'Scanqivo'} QR Code`,
           });
         } else {
           Alert.alert('Saved', `QR image saved to ${fileUri}`);
@@ -53,29 +70,57 @@ export default function CodeGeneratorScreen() {
   };
 
   return (
-    <View style={styles.container}>
-      <View style={styles.toggleRow}>
-        <TouchableOpacity
-          style={[styles.toggleBtn, mode === 'qr' && styles.toggleActive]}
-          onPress={() => setMode('qr')}
-        >
-          <Text style={[styles.toggleText, mode === 'qr' && styles.toggleTextActive]}>
-            Scanqivo QR
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.toggleBtn, mode === 'barcode' && styles.toggleActive]}
-          onPress={() => setMode('barcode')}
-        >
-          <Text style={[styles.toggleText, mode === 'barcode' && styles.toggleTextActive]}>
-            Raw Barcode QR
-          </Text>
-        </TouchableOpacity>
-      </View>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
+      {product ? (
+        <View style={styles.toggleRow}>
+          <TouchableOpacity
+            style={[styles.toggleBtn, mode === 'qr' && styles.toggleActive]}
+            onPress={() => setMode('qr')}
+          >
+            <Text style={[styles.toggleText, mode === 'qr' && styles.toggleTextActive]}>
+              Product QR
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.toggleBtn, mode === 'barcode' && styles.toggleActive]}
+            onPress={() => setMode('barcode')}
+          >
+            <Text style={[styles.toggleText, mode === 'barcode' && styles.toggleTextActive]}>
+              Barcode QR
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.toggleBtn, mode === 'custom' && styles.toggleActive]}
+            onPress={() => setMode('custom')}
+          >
+            <Text style={[styles.toggleText, mode === 'custom' && styles.toggleTextActive]}>
+              New Custom
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {mode === 'custom' ? (
+        <View style={styles.customRow}>
+          <TextInput
+            style={styles.customInput}
+            placeholder="Enter text or code for QR..."
+            placeholderTextColor={COLORS.textMuted}
+            value={customValue}
+            onChangeText={setCustomValue}
+          />
+          <TouchableOpacity
+            style={styles.regenBtn}
+            onPress={() => setCustomValue(createNewQrToken())}
+          >
+            <Ionicons name="refresh" size={20} color={COLORS.textOnPrimary} />
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       <View style={styles.codeCard}>
-        <Text style={styles.productName}>{product.name}</Text>
-        <Text style={styles.category}>{product.category}</Text>
+        <Text style={styles.productName}>{product ? product.name : 'Custom QR Code'}</Text>
+        <Text style={styles.category}>{product ? product.category : 'Scanqivo Generator'}</Text>
 
         <View style={styles.qrWrapper}>
           <QRCode
@@ -97,13 +142,13 @@ export default function CodeGeneratorScreen() {
         <Ionicons name="share-outline" size={20} color={COLORS.textOnPrimary} />
         <Text style={styles.shareBtnText}>Share / Export QR Image</Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background, padding: SPACING.lg },
-  missing: { textAlign: 'center', marginTop: 40, color: COLORS.textSecondary },
+  scroll: { flex: 1, backgroundColor: COLORS.background },
+  container: { padding: SPACING.lg, paddingBottom: 32 },
   toggleRow: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,
@@ -111,7 +156,7 @@ const styles = StyleSheet.create({
     padding: 4,
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginBottom: SPACING.lg,
+    marginBottom: SPACING.md,
   },
   toggleBtn: {
     flex: 1,
@@ -120,8 +165,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   toggleActive: { backgroundColor: COLORS.primary },
-  toggleText: { fontSize: 13, fontWeight: '600', color: COLORS.textSecondary },
+  toggleText: { fontSize: 12, fontWeight: '600', color: COLORS.textSecondary },
   toggleTextActive: { color: COLORS.textOnPrimary },
+  customRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: SPACING.md,
+    alignItems: 'center',
+  },
+  customInput: {
+    flex: 1,
+    height: 46,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: SPACING.md,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+  },
+  regenBtn: {
+    width: 46,
+    height: 46,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   codeCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.xl,

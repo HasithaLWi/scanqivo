@@ -20,6 +20,19 @@ import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
 const PRESET_CATEGORIES = ['Electronics', 'Beverage', 'Accessories', 'Grocery', 'General'];
 
+/** Generates a valid internal-use 13-digit EAN-13 barcode (prefix 200). */
+function generateInternalEan13(): string {
+  const randomNine = String(Math.floor(100000000 + Math.random() * 900000000));
+  const base12 = `200${randomNine}`;
+  let sum = 0;
+  for (let i = 0; i < 12; i += 1) {
+    const digit = Number(base12[i]);
+    sum += i % 2 === 0 ? digit : digit * 3;
+  }
+  const checkDigit = (10 - (sum % 10)) % 10;
+  return `${base12}${checkDigit}`;
+}
+
 export default function ProductFormScreen() {
   const { productId, prefillBarcode, prefillBarcodeType } = useLocalSearchParams<{
     productId?: string;
@@ -196,10 +209,20 @@ export default function ProductFormScreen() {
             onChangeText={setBarcode}
           />
           <TouchableOpacity
+            style={styles.generateInlineBtn}
+            onPress={() => {
+              setBarcode(generateInternalEan13());
+              setBarcodeType('ean13');
+            }}
+          >
+            <Ionicons name="qr-code-outline" size={18} color={COLORS.primaryDark} />
+            <Text style={styles.generateInlineText}>New</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={styles.scanInlineBtn}
             onPress={() => router.push({ pathname: '/scanner', params: { returnToForm: 'true' } })}
           >
-            <Ionicons name="barcode-outline" size={22} color={COLORS.textOnPrimary} />
+            <Ionicons name="scan-outline" size={20} color={COLORS.textOnPrimary} />
           </TouchableOpacity>
         </View>
 
@@ -357,6 +380,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     alignItems: 'center',
+  },
+  generateInlineBtn: {
+    height: 46,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  generateInlineText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primaryDark,
   },
   scanInlineBtn: {
     width: 46,

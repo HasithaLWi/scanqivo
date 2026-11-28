@@ -194,7 +194,7 @@ export default function ProductDetailsScreen() {
             }
           >
             <Ionicons name="qr-code-outline" size={22} color={COLORS.primary} />
-            <Text style={styles.actionTileText}>QR / Code</Text>
+            <Text style={styles.actionTileText}>Gen QR</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionTile}
