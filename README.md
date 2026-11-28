@@ -23,27 +23,28 @@ Scanqivo is a cross-platform (Android-first) mobile inventory management applica
 
 ```text
 src/
+├── app/                     # Expo Router file-based routes & _layout.tsx navigators
+│   ├── _layout.tsx          # Root layout (SafeAreaProvider, Auth/Inventory providers, auth guard)
+│   ├── (auth)/              # Auth layout & Login, Register, ForgotPassword screens
+│   ├── (tabs)/              # Tabs layout & Home, History, Products, Profile tabs
+│   ├── products/            # Products sub-stack layout & Details, Form, CodeGenerator, Movements
+│   └── scanner.tsx          # Full-screen fast live barcode/QR scanner
+├── components/
+│   └── SafeBottomSheet.tsx  # Safe-area-aware bottom sheet for modals & scanner overlays
 ├── config/
 │   ├── firebase.ts          # Firebase App, Auth (AsyncStorage), Firestore
-│   └── supabase.ts          # Supabase Storage client
+│   └── supabase.ts          # Supabase Storage client (Firebase JWT authenticated)
 ├── context/
 │   ├── AuthContext.tsx      # Global auth state & actions
 │   └── InventoryContext.tsx # Real-time Firestore listeners & inventory actions
-├── navigation/
-│   └── RootNavigator.tsx    # AuthStack + MainTabs (Home, History, Products, Profile) + Modals
-├── screens/
-│   ├── auth/                # LoginScreen, RegisterScreen, ForgotPasswordScreen
-│   ├── tabs/                # HomeScreen, HistoryScreen, ProductsScreen, ProfileScreen
-│   ├── products/            # ProductDetailsScreen, ProductFormScreen, CodeGeneratorScreen, StockMovementsScreen
-│   └── scanner/             # ScannerScreen (fast live barcode/QR scanner)
 ├── services/
 │   ├── productService.ts    # Transactional Firestore CRUD & barcodeIndex
 │   ├── historyService.ts    # Scan history & stock movement listeners/writers
-│   └── storageService.ts    # Supabase Storage upload & cleanup
+│   └── storageService.ts    # Private Supabase Storage signed-URL upload & cleanup
 ├── theme/
 │   └── colors.ts            # Emerald green & white design tokens
 ├── types/
-│   └── models.ts            # TypeScript interfaces & navigation param lists
+│   └── models.ts            # TypeScript interfaces
 └── utils/
     └── formatters.ts        # Currency (LKR) & timestamp formatters
 ```

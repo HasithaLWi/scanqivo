@@ -11,29 +11,35 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useAuth } from '../../context/AuthContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { AuthStackParamList } from '../../types/models';
+import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
-type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
-
-export const LoginScreen: React.FC<Props> = ({ navigation }) => {
-  const { login, loading, error, clearError } = useAuth();
+export default function RegisterScreen() {
+  const { register, loading, error, clearError } = useAuth();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const handleLogin = async () => {
+  const handleRegister = async () => {
     clearError();
     setLocalError(null);
-    if (!email.trim() || !password) {
-      setLocalError('Please enter both email and password.');
+    if (!name.trim() || !email.trim() || !password) {
+      setLocalError('All fields are required.');
+      return;
+    }
+    if (password.length < 6) {
+      setLocalError('Password must be at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setLocalError('Passwords do not match.');
       return;
     }
     try {
-      await login(email, password);
+      await register(name, email, password);
     } catch {
       // Handled via AuthContext error state
     }
@@ -44,20 +50,12 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <KeyboardAvoidingView
       style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.brandHeader}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="barcode-outline" size={38} color={COLORS.primary} />
-          </View>
-          <Text style={styles.brandTitle}>Scanqivo</Text>
-          <Text style={styles.brandSubtitle}>Scan • Manage • Track</Text>
-        </View>
-
         <View style={styles.card}>
-          <Text style={styles.heading}>Welcome Back</Text>
-          <Text style={styles.subheading}>Sign in to access your cloud inventory</Text>
+          <Text style={styles.heading}>Create Account</Text>
+          <Text style={styles.subheading}>Start managing your inventory with Scanqivo</Text>
 
           {displayError ? (
             <View style={styles.errorBanner}>
@@ -65,6 +63,18 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.errorText}>{displayError}</Text>
             </View>
           ) : null}
+
+          <Text style={styles.label}>Full Name</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons name="person-outline" size={18} color={COLORS.textMuted} />
+            <TextInput
+              style={styles.input}
+              placeholder="Hasitha Perera"
+              placeholderTextColor={COLORS.textMuted}
+              value={name}
+              onChangeText={setName}
+            />
+          </View>
 
           <Text style={styles.label}>Email</Text>
           <View style={styles.inputWrap}>
@@ -85,59 +95,55 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             <Ionicons name="lock-closed-outline" size={18} color={COLORS.textMuted} />
             <TextInput
               style={styles.input}
-              placeholder="••••••••"
+              placeholder="Minimum 6 characters"
               placeholderTextColor={COLORS.textMuted}
-              secureTextEntry={!showPassword}
+              secureTextEntry
               value={password}
               onChangeText={setPassword}
             />
-            <TouchableOpacity onPress={() => setShowPassword((prev) => !prev)}>
-              <Ionicons
-                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                size={20}
-                color={COLORS.textMuted}
-              />
-            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.label}>Confirm Password</Text>
+          <View style={styles.inputWrap}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.textMuted} />
+            <TextInput
+              style={styles.input}
+              placeholder="Re-enter password"
+              placeholderTextColor={COLORS.textMuted}
+              secureTextEntry
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+            />
           </View>
 
           <TouchableOpacity
-            style={styles.forgotLink}
-            onPress={() => {
-              clearError();
-              navigation.navigate('ForgotPassword');
-            }}
-          >
-            <Text style={styles.forgotText}>Forgot Password?</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
             style={[styles.primaryBtn, loading && styles.disabledBtn]}
-            onPress={handleLogin}
+            onPress={handleRegister}
             disabled={loading}
           >
             {loading ? (
               <ActivityIndicator color={COLORS.textOnPrimary} />
             ) : (
-              <Text style={styles.primaryBtnText}>Sign In</Text>
+              <Text style={styles.primaryBtnText}>Create Account</Text>
             )}
           </TouchableOpacity>
 
           <View style={styles.footerRow}>
-            <Text style={styles.footerText}>Don&apos;t have an account? </Text>
+            <Text style={styles.footerText}>Already have an account? </Text>
             <TouchableOpacity
               onPress={() => {
                 clearError();
-                navigation.navigate('Register');
+                router.back();
               }}
             >
-              <Text style={styles.footerLink}>Create Account</Text>
+              <Text style={styles.footerLink}>Sign In</Text>
             </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
-};
+}
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: COLORS.primaryDark },
@@ -145,31 +151,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: SPACING.lg,
-  },
-  brandHeader: {
-    alignItems: 'center',
-    marginBottom: SPACING.xl,
-  },
-  logoBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SPACING.sm,
-    elevation: 4,
-  },
-  brandTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: COLORS.textOnPrimary,
-    letterSpacing: 0.5,
-  },
-  brandSubtitle: {
-    fontSize: 13,
-    color: COLORS.primaryLight,
-    marginTop: 2,
   },
   card: {
     backgroundColor: COLORS.surface,
@@ -225,22 +206,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: COLORS.textPrimary,
   },
-  forgotLink: {
-    alignSelf: 'flex-end',
-    marginTop: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  forgotText: {
-    color: COLORS.primary,
-    fontSize: 13,
-    fontWeight: '600',
-  },
   primaryBtn: {
     backgroundColor: COLORS.primary,
     height: 50,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: SPACING.xl,
   },
   disabledBtn: {
     opacity: 0.7,

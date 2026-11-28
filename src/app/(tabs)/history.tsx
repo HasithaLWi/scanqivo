@@ -7,20 +7,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { RootStackParamList, ScanHistoryItem } from '../../types/models';
-import { formatRelativeTime } from '../../utils/formatters';
+import { router } from 'expo-router';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { ScanHistoryItem } from '@/types/models';
+import { formatRelativeTime } from '@/utils/formatters';
 
-type NavProp = NativeStackNavigationProp<RootStackParamList>;
 type FilterType = 'all' | 'barcode' | 'qr';
 
-export const HistoryScreen: React.FC = () => {
-  const navigation = useNavigation<NavProp>();
+export default function HistoryScreen() {
   const { scanHistory } = useInventory();
   const [filter, setFilter] = useState<FilterType>('all');
 
@@ -37,10 +33,11 @@ export const HistoryScreen: React.FC = () => {
         activeOpacity={0.8}
         onPress={() => {
           if (item.productId) {
-            navigation.navigate('ProductDetails', { productId: item.productId });
+            router.push(`/products/${item.productId}`);
           } else {
-            navigation.navigate('ProductForm', {
-              prefillBarcode: item.scannedValue,
+            router.push({
+              pathname: '/products/form',
+              params: { prefillBarcode: item.scannedValue },
             });
           }
         }}
@@ -73,14 +70,7 @@ export const HistoryScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Ionicons name="time-outline" size={24} color={COLORS.textOnPrimary} />
-          <Text style={styles.headerTitle}>Scan History</Text>
-        </View>
-      </View>
-
+    <View style={styles.container}>
       <View style={styles.filterRow}>
         {(
           [
@@ -117,20 +107,13 @@ export const HistoryScreen: React.FC = () => {
           </View>
         }
       />
-    </SafeAreaView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
-  header: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerTitle: { fontSize: 20, fontWeight: '700', color: COLORS.textOnPrimary },
   filterRow: {
     flexDirection: 'row',
     gap: 8,

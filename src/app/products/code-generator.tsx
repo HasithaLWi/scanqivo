@@ -1,29 +1,25 @@
 import React, { useRef, useState } from 'react';
 import { Alert, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { RootStackParamList } from '../../types/models';
+import { useLocalSearchParams } from 'expo-router';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'CodeGenerator'>;
-
-export const CodeGeneratorScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { productId } = route.params;
+export default function CodeGeneratorScreen() {
+  const { productId } = useLocalSearchParams<{ productId: string }>();
   const { getProductById } = useInventory();
-  const product = getProductById(productId);
+  const product = productId ? getProductById(productId) : undefined;
   const [mode, setMode] = useState<'qr' | 'barcode'>('qr');
   const qrRef = useRef<{ toDataURL: (cb: (data: string) => void) => void } | null>(null);
 
   if (!product) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <View style={styles.container}>
         <Text style={styles.missing}>Product not found.</Text>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -57,78 +53,57 @@ export const CodeGeneratorScreen: React.FC<Props> = ({ navigation, route }) => {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.textOnPrimary} />
+    <View style={styles.container}>
+      <View style={styles.toggleRow}>
+        <TouchableOpacity
+          style={[styles.toggleBtn, mode === 'qr' && styles.toggleActive]}
+          onPress={() => setMode('qr')}
+        >
+          <Text style={[styles.toggleText, mode === 'qr' && styles.toggleTextActive]}>
+            Scanqivo QR
+          </Text>
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>QR & Code Generator</Text>
-        <View style={styles.iconBtn} />
-      </View>
-
-      <View style={styles.container}>
-        <View style={styles.toggleRow}>
-          <TouchableOpacity
-            style={[styles.toggleBtn, mode === 'qr' && styles.toggleActive]}
-            onPress={() => setMode('qr')}
-          >
-            <Text style={[styles.toggleText, mode === 'qr' && styles.toggleTextActive]}>
-              Scanqivo QR
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.toggleBtn, mode === 'barcode' && styles.toggleActive]}
-            onPress={() => setMode('barcode')}
-          >
-            <Text style={[styles.toggleText, mode === 'barcode' && styles.toggleTextActive]}>
-              Raw Barcode QR
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.codeCard}>
-          <Text style={styles.productName}>{product.name}</Text>
-          <Text style={styles.category}>{product.category}</Text>
-
-          <View style={styles.qrWrapper}>
-            <QRCode
-              value={qrValue}
-              size={200}
-              color={COLORS.textPrimary}
-              backgroundColor="#FFFFFF"
-              getRef={(ref) => {
-                qrRef.current = ref;
-              }}
-            />
-          </View>
-
-          <Text style={styles.codeLabel}>Encoded Value</Text>
-          <Text style={styles.codeValue}>{qrValue}</Text>
-        </View>
-
-        <TouchableOpacity style={styles.shareBtn} onPress={handleShareImage}>
-          <Ionicons name="share-outline" size={20} color={COLORS.textOnPrimary} />
-          <Text style={styles.shareBtnText}>Share / Export QR Image</Text>
+        <TouchableOpacity
+          style={[styles.toggleBtn, mode === 'barcode' && styles.toggleActive]}
+          onPress={() => setMode('barcode')}
+        >
+          <Text style={[styles.toggleText, mode === 'barcode' && styles.toggleTextActive]}>
+            Raw Barcode QR
+          </Text>
         </TouchableOpacity>
       </View>
-    </SafeAreaView>
+
+      <View style={styles.codeCard}>
+        <Text style={styles.productName}>{product.name}</Text>
+        <Text style={styles.category}>{product.category}</Text>
+
+        <View style={styles.qrWrapper}>
+          <QRCode
+            value={qrValue}
+            size={200}
+            color={COLORS.textPrimary}
+            backgroundColor="#FFFFFF"
+            getRef={(ref) => {
+              qrRef.current = ref;
+            }}
+          />
+        </View>
+
+        <Text style={styles.codeLabel}>Encoded Value</Text>
+        <Text style={styles.codeValue}>{qrValue}</Text>
+      </View>
+
+      <TouchableOpacity style={styles.shareBtn} onPress={handleShareImage}>
+        <Ionicons name="share-outline" size={20} color={COLORS.textOnPrimary} />
+        <Text style={styles.shareBtnText}>Share / Export QR Image</Text>
+      </TouchableOpacity>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: COLORS.background, padding: SPACING.lg },
   missing: { textAlign: 'center', marginTop: 40, color: COLORS.textSecondary },
-  header: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textOnPrimary },
-  container: { flex: 1, padding: SPACING.lg },
   toggleRow: {
     flexDirection: 'row',
     backgroundColor: COLORS.surface,

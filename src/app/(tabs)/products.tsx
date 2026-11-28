@@ -10,19 +10,14 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { Product, RootStackParamList } from '../../types/models';
-import { formatCurrency } from '../../utils/formatters';
+import { router } from 'expo-router';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { Product } from '@/types/models';
+import { formatCurrency } from '@/utils/formatters';
 
-type NavProp = NativeStackNavigationProp<RootStackParamList>;
-
-export const ProductsScreen: React.FC = () => {
-  const navigation = useNavigation<NavProp>();
+export default function ProductsScreen() {
   const { products, loading } = useInventory();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -54,7 +49,7 @@ export const ProductsScreen: React.FC = () => {
       <TouchableOpacity
         style={styles.card}
         activeOpacity={0.85}
-        onPress={() => navigation.navigate('ProductDetails', { productId: item.id })}
+        onPress={() => router.push(`/products/${item.id}`)}
       >
         <View style={styles.imageBox}>
           {item.imageUrl ? (
@@ -93,17 +88,7 @@ export const ProductsScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>My Products</Text>
-        <TouchableOpacity
-          style={styles.headerScanBtn}
-          onPress={() => navigation.navigate('Scanner')}
-        >
-          <Ionicons name="scan-outline" size={22} color={COLORS.textOnPrimary} />
-        </TouchableOpacity>
-      </View>
-
+    <View style={styles.container}>
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={18} color={COLORS.textMuted} />
@@ -168,34 +153,16 @@ export const ProductsScreen: React.FC = () => {
       <TouchableOpacity
         style={styles.fab}
         activeOpacity={0.9}
-        onPress={() => navigation.navigate('ProductForm')}
+        onPress={() => router.push('/products/form')}
       >
         <Ionicons name="add" size={30} color={COLORS.textOnPrimary} />
       </TouchableOpacity>
-    </SafeAreaView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.lg,
-    paddingVertical: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: COLORS.textOnPrimary,
-  },
-  headerScanBtn: {
-    padding: 6,
-    borderRadius: RADIUS.full,
-    backgroundColor: 'rgba(255,255,255,0.16)',
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
   searchSection: {
     backgroundColor: COLORS.surface,
     paddingTop: SPACING.md,

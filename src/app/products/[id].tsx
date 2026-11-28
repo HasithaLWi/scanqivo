@@ -12,18 +12,17 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { MovementType, RootStackParamList } from '../../types/models';
-import { formatCurrency, formatDateTime } from '../../utils/formatters';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { SafeBottomSheet } from '@/components/SafeBottomSheet';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { MovementType } from '@/types/models';
+import { formatCurrency, formatDateTime } from '@/utils/formatters';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'ProductDetails'>;
-
-export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { productId } = route.params;
+export default function ProductDetailsScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const productId = id ?? '';
   const { getProductById, scanHistory, removeProduct, adjustStock } = useInventory();
   const product = getProductById(productId);
 
@@ -40,18 +39,9 @@ export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => 
 
   if (!product) {
     return (
-      <SafeAreaView style={styles.safe} edges={['top']}>
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-            <Ionicons name="arrow-back" size={22} color={COLORS.textOnPrimary} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Product Details</Text>
-          <View style={styles.iconBtn} />
-        </View>
-        <View style={styles.centered}>
-          <Text style={styles.missingText}>Product not found or was deleted.</Text>
-        </View>
-      </SafeAreaView>
+      <View style={styles.centered}>
+        <Text style={styles.missingText}>Product not found or was deleted.</Text>
+      </View>
     );
   }
 
@@ -77,7 +67,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => 
             try {
               setBusy(true);
               await removeProduct(product);
-              navigation.goBack();
+              router.back();
             } catch (err) {
               Alert.alert('Delete Failed', (err as Error).message);
               setBusy(false);
@@ -108,16 +98,17 @@ export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => 
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.textOnPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Product Details</Text>
-        <TouchableOpacity onPress={handleShare} style={styles.iconBtn}>
-          <Ionicons name="share-social-outline" size={22} color={COLORS.textOnPrimary} />
-        </TouchableOpacity>
-      </View>
+    <View style={styles.container}>
+      <Stack.Screen
+        options={{
+          title: 'Product Details',
+          headerRight: () => (
+            <TouchableOpacity onPress={handleShare} style={styles.headerIconBtn}>
+              <Ionicons name="share-social-outline" size={22} color={COLORS.textOnPrimary} />
+            </TouchableOpacity>
+          ),
+        }}
+      />
 
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.imageCard}>
@@ -198,21 +189,27 @@ export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => 
         <View style={styles.actionGrid}>
           <TouchableOpacity
             style={styles.actionTile}
-            onPress={() => navigation.navigate('CodeGenerator', { productId: product.id })}
+            onPress={() =>
+              router.push({ pathname: '/products/code-generator', params: { productId: product.id } })
+            }
           >
             <Ionicons name="qr-code-outline" size={22} color={COLORS.primary} />
             <Text style={styles.actionTileText}>QR / Code</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionTile}
-            onPress={() => navigation.navigate('ProductForm', { productId: product.id })}
+            onPress={() =>
+              router.push({ pathname: '/products/form', params: { productId: product.id } })
+            }
           >
             <Ionicons name="create-outline" size={22} color={COLORS.info} />
             <Text style={styles.actionTileText}>Edit</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.actionTile}
-            onPress={() => navigation.navigate('StockMovements', { productId: product.id })}
+            onPress={() =>
+              router.push({ pathname: '/products/movements', params: { productId: product.id } })
+            }
           >
             <Ionicons name="swap-vertical-outline" size={22} color={COLORS.warning} />
             <Text style={styles.actionTileText}>Movements</Text>
@@ -255,7 +252,7 @@ export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => 
 
       <Modal visible={stockModalVisible} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
+          <SafeBottomSheet>
             <Text style={styles.modalTitle}>Adjust Stock</Text>
             <Text style={styles.modalSubtitle}>Current quantity: {product.quantity}</Text>
 
@@ -302,29 +299,20 @@ export const ProductDetailsScreen: React.FC<Props> = ({ navigation, route }) => 
                 )}
               </TouchableOpacity>
             </View>
-          </View>
+          </SafeBottomSheet>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
-  header: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textOnPrimary },
+  headerIconBtn: { padding: 6 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   missingText: { fontSize: 16, color: COLORS.textSecondary },
-  content: { padding: SPACING.lg, paddingBottom: 100 },
+  content: { padding: SPACING.lg, paddingBottom: 24 },
   imageCard: {
     height: 200,
     backgroundColor: COLORS.surface,
@@ -396,10 +384,6 @@ const styles = StyleSheet.create({
   scanDate: { fontSize: 14, fontWeight: '600', color: COLORS.textPrimary },
   scanStatus: { fontSize: 12, color: COLORS.primary },
   bottomBar: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
     backgroundColor: COLORS.surface,
     padding: SPACING.md,
     borderTopWidth: 1,
@@ -419,12 +403,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    padding: SPACING.xl,
   },
   modalTitle: { fontSize: 20, fontWeight: '700', color: COLORS.textPrimary },
   modalSubtitle: { fontSize: 14, color: COLORS.textSecondary, marginTop: 4, marginBottom: SPACING.md },

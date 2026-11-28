@@ -1,17 +1,14 @@
 import React, { useMemo } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { RootStackParamList, StockMovement } from '../../types/models';
-import { formatDateTime } from '../../utils/formatters';
+import { useLocalSearchParams } from 'expo-router';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { StockMovement } from '@/types/models';
+import { formatDateTime } from '@/utils/formatters';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'StockMovements'>;
-
-export const StockMovementsScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { productId } = route.params ?? {};
+export default function StockMovementsScreen() {
+  const { productId } = useLocalSearchParams<{ productId?: string }>();
   const { stockMovements } = useInventory();
 
   const filtered = useMemo(
@@ -54,15 +51,7 @@ export const StockMovementsScreen: React.FC<Props> = ({ navigation, route }) => 
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.textOnPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Stock Movements</Text>
-        <View style={styles.iconBtn} />
-      </View>
-
+    <View style={styles.container}>
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
@@ -75,23 +64,13 @@ export const StockMovementsScreen: React.FC<Props> = ({ navigation, route }) => 
           </View>
         }
       />
-    </SafeAreaView>
+    </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
+  container: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
-  header: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.textOnPrimary },
   list: { padding: SPACING.lg, gap: SPACING.sm },
   card: {
     flexDirection: 'row',

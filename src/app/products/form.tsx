@@ -12,21 +12,22 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { RootStackParamList } from '../../types/models';
-
-type Props = NativeStackScreenProps<RootStackParamList, 'ProductForm'>;
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
 const PRESET_CATEGORIES = ['Electronics', 'Beverage', 'Accessories', 'Grocery', 'General'];
 
-export const ProductFormScreen: React.FC<Props> = ({ navigation, route }) => {
-  const { productId, prefillBarcode, prefillBarcodeType } = route.params ?? {};
-  const { getProductById, addProduct, editProduct } = useInventory();
+export default function ProductFormScreen() {
+  const { productId, prefillBarcode, prefillBarcodeType } = useLocalSearchParams<{
+    productId?: string;
+    prefillBarcode?: string;
+    prefillBarcodeType?: string;
+  }>();
+  const { getProductById, addProduct, editProduct, pendingFormScan, setPendingFormScan } =
+    useInventory();
 
   const existing = productId ? getProductById(productId) : undefined;
   const isEditing = Boolean(existing);
@@ -50,6 +51,14 @@ export const ProductFormScreen: React.FC<Props> = ({ navigation, route }) => {
     if (prefillBarcode) setBarcode(prefillBarcode);
     if (prefillBarcodeType) setBarcodeType(prefillBarcodeType);
   }, [prefillBarcode, prefillBarcodeType]);
+
+  useEffect(() => {
+    if (pendingFormScan) {
+      setBarcode(pendingFormScan.barcode);
+      setBarcodeType(pendingFormScan.barcodeType);
+      setPendingFormScan(null);
+    }
+  }, [pendingFormScan, setPendingFormScan]);
 
   const pickImage = async (fromCamera: boolean) => {
     try {
@@ -125,10 +134,10 @@ export const ProductFormScreen: React.FC<Props> = ({ navigation, route }) => {
 
       if (isEditing && existing) {
         await editProduct(existing, payload, localImageUri);
-        navigation.goBack();
+        router.back();
       } else {
         const newId = await addProduct(payload, localImageUri);
-        navigation.replace('ProductDetails', { productId: newId });
+        router.replace(`/products/${newId}`);
       }
     } catch (err) {
       Alert.alert('Save Failed', (err as Error).message);
@@ -140,173 +149,146 @@ export const ProductFormScreen: React.FC<Props> = ({ navigation, route }) => {
   const previewUri = localImageUri ?? existing?.imageUrl ?? null;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-          <Ionicons name="arrow-back" size={22} color={COLORS.textOnPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isEditing ? 'Edit Product' : 'Add Product'}</Text>
-        <View style={styles.iconBtn} />
-      </View>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <Stack.Screen options={{ title: isEditing ? 'Edit Product' : 'Add Product' }} />
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.imageSection}>
-            <View style={styles.imagePreview}>
-              {previewUri ? (
-                <Image source={{ uri: previewUri }} style={styles.previewImg} />
-              ) : (
-                <Ionicons name="image-outline" size={44} color={COLORS.textMuted} />
-              )}
-            </View>
-            <View style={styles.imageBtns}>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={() => pickImage(true)}>
-                <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
-                <Text style={styles.secondaryBtnText}>Camera</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={() => pickImage(false)}>
-                <Ionicons name="images-outline" size={18} color={COLORS.primary} />
-                <Text style={styles.secondaryBtnText}>Gallery</Text>
-              </TouchableOpacity>
-            </View>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.imageSection}>
+          <View style={styles.imagePreview}>
+            {previewUri ? (
+              <Image source={{ uri: previewUri }} style={styles.previewImg} />
+            ) : (
+              <Ionicons name="image-outline" size={44} color={COLORS.textMuted} />
+            )}
           </View>
-
-          <Text style={styles.label}>Product Name *</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="e.g. Logitech Wireless Mouse"
-            placeholderTextColor={COLORS.textMuted}
-            value={name}
-            onChangeText={setName}
-          />
-
-          <Text style={styles.label}>Barcode / QR Value *</Text>
-          <View style={styles.barcodeRow}>
-            <TextInput
-              style={[styles.input, styles.flex]}
-              placeholder="e.g. 4891234567890"
-              placeholderTextColor={COLORS.textMuted}
-              value={barcode}
-              onChangeText={setBarcode}
-            />
-            <TouchableOpacity
-              style={styles.scanInlineBtn}
-              onPress={() => navigation.navigate('Scanner', { returnToForm: true })}
-            >
-              <Ionicons name="barcode-outline" size={22} color={COLORS.textOnPrimary} />
+          <View style={styles.imageBtns}>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={() => pickImage(true)}>
+              <Ionicons name="camera-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.secondaryBtnText}>Camera</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.secondaryBtn} onPress={() => pickImage(false)}>
+              <Ionicons name="images-outline" size={18} color={COLORS.primary} />
+              <Text style={styles.secondaryBtnText}>Gallery</Text>
             </TouchableOpacity>
           </View>
+        </View>
 
-          <Text style={styles.label}>Category</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            {PRESET_CATEGORIES.map((cat) => {
-              const active = category === cat;
-              return (
-                <TouchableOpacity
-                  key={cat}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setCategory(cat)}
-                >
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat}</Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
+        <Text style={styles.label}>Product Name *</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="e.g. Logitech Wireless Mouse"
+          placeholderTextColor={COLORS.textMuted}
+          value={name}
+          onChangeText={setName}
+        />
 
-          <View style={styles.row}>
-            <View style={styles.half}>
-              <Text style={styles.label}>Unit Price (LKR) *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="0.00"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="decimal-pad"
-                value={price}
-                onChangeText={setPrice}
-              />
-            </View>
-            <View style={styles.half}>
-              <Text style={styles.label}>Quantity *</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="1"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="number-pad"
-                value={quantity}
-                onChangeText={setQuantity}
-              />
-            </View>
-          </View>
-
-          <Text style={styles.label}>Low-Stock Alert Threshold</Text>
+        <Text style={styles.label}>Barcode / QR Value *</Text>
+        <View style={styles.barcodeRow}>
           <TextInput
-            style={styles.input}
-            placeholder="5"
+            style={[styles.input, styles.flex]}
+            placeholder="e.g. 4891234567890"
             placeholderTextColor={COLORS.textMuted}
-            keyboardType="number-pad"
-            value={lowStockThreshold}
-            onChangeText={setLowStockThreshold}
+            value={barcode}
+            onChangeText={setBarcode}
           />
-
-          <Text style={styles.label}>Description</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            placeholder="Optional product notes or specifications..."
-            placeholderTextColor={COLORS.textMuted}
-            multiline
-            numberOfLines={3}
-            value={description}
-            onChangeText={setDescription}
-          />
-
           <TouchableOpacity
-            style={[styles.saveBtn, saving && styles.disabledBtn]}
-            onPress={handleSave}
-            disabled={saving}
+            style={styles.scanInlineBtn}
+            onPress={() => router.push({ pathname: '/scanner', params: { returnToForm: 'true' } })}
           >
-            {saving ? (
-              <ActivityIndicator color={COLORS.textOnPrimary} />
-            ) : (
-              <Text style={styles.saveBtnText}>
-                {isEditing ? 'Save Changes' : 'Add to Inventory'}
-              </Text>
-            )}
+            <Ionicons name="barcode-outline" size={22} color={COLORS.textOnPrimary} />
           </TouchableOpacity>
+        </View>
+
+        <Text style={styles.label}>Category</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+        >
+          {PRESET_CATEGORIES.map((cat) => {
+            const active = category === cat;
+            return (
+              <TouchableOpacity
+                key={cat}
+                style={[styles.chip, active && styles.chipActive]}
+                onPress={() => setCategory(cat)}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{cat}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+        <View style={styles.row}>
+          <View style={styles.half}>
+            <Text style={styles.label}>Unit Price (LKR) *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="0.00"
+              placeholderTextColor={COLORS.textMuted}
+              keyboardType="decimal-pad"
+              value={price}
+              onChangeText={setPrice}
+            />
+          </View>
+          <View style={styles.half}>
+            <Text style={styles.label}>Quantity *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="1"
+              placeholderTextColor={COLORS.textMuted}
+              keyboardType="number-pad"
+              value={quantity}
+              onChangeText={setQuantity}
+            />
+          </View>
+        </View>
+
+        <Text style={styles.label}>Low-Stock Alert Threshold</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="5"
+          placeholderTextColor={COLORS.textMuted}
+          keyboardType="number-pad"
+          value={lowStockThreshold}
+          onChangeText={setLowStockThreshold}
+        />
+
+        <Text style={styles.label}>Description</Text>
+        <TextInput
+          style={[styles.input, styles.textArea]}
+          placeholder="Optional product notes or specifications..."
+          placeholderTextColor={COLORS.textMuted}
+          multiline
+          numberOfLines={3}
+          value={description}
+          onChangeText={setDescription}
+        />
+
+        <TouchableOpacity
+          style={[styles.saveBtn, saving && styles.disabledBtn]}
+          onPress={handleSave}
+          disabled={saving}
+        >
+          {saving ? (
+            <ActivityIndicator color={COLORS.textOnPrimary} />
+          ) : (
+            <Text style={styles.saveBtnText}>
+              {isEditing ? 'Save Changes' : 'Add to Inventory'}
+            </Text>
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  flex: { flex: 1 },
-  header: {
-    backgroundColor: COLORS.primaryDark,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: COLORS.textOnPrimary,
-  },
+  flex: { flex: 1, backgroundColor: COLORS.background },
   content: {
     padding: SPACING.lg,
     paddingBottom: 40,

@@ -6,20 +6,22 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BarcodeScanningResult, CameraType, CameraView, useCameraPermissions } from 'expo-camera';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useInventory } from '../../context/InventoryContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { RootStackParamList, ScanType } from '../../types/models';
+import { router, useLocalSearchParams } from 'expo-router';
+import { SafeBottomSheet } from '@/components/SafeBottomSheet';
+import { useInventory } from '@/context/InventoryContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { ScanType } from '@/types/models';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Scanner'>;
+export default function ScannerScreen() {
+  const { returnToForm } = useLocalSearchParams<{ returnToForm?: string }>();
+  const isReturnToForm = returnToForm === 'true';
+  const insets = useSafeAreaInsets();
 
-export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
-  const returnToForm = route.params?.returnToForm ?? false;
-  const { lookupBarcode, recordScan } = useInventory();
+  const { lookupBarcode, recordScan, setPendingFormScan } = useInventory();
   const [permission, requestPermission] = useCameraPermissions();
 
   const [torch, setTorch] = useState(false);
@@ -44,11 +46,9 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
 
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
-      if (returnToForm) {
-        navigation.navigate('ProductForm', {
-          prefillBarcode: rawValue,
-          prefillBarcodeType: rawType,
-        });
+      if (isReturnToForm) {
+        setPendingFormScan({ barcode: rawValue, barcodeType: rawType });
+        router.back();
         return;
       }
 
@@ -63,7 +63,7 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
         });
 
         if (product) {
-          navigation.replace('ProductDetails', { productId: product.id });
+          router.replace(`/products/${product.id}`);
         } else {
           setNotFoundCode({ value: rawValue, type: rawType });
         }
@@ -73,7 +73,7 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
         processingRef.current = false;
       }
     },
-    [paused, returnToForm, navigation, lookupBarcode, recordScan]
+    [paused, isReturnToForm, lookupBarcode, recordScan, setPendingFormScan]
   );
 
   const resumeScanning = () => {
@@ -84,7 +84,7 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
 
   if (!permission) {
     return (
-      <View style={styles.centeredDark}>
+      <View style={[styles.centeredDark, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
     );
@@ -92,7 +92,7 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
 
   if (!permission.granted) {
     return (
-      <SafeAreaView style={styles.centeredDark}>
+      <View style={[styles.centeredDark, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <Ionicons name="camera-outline" size={64} color={COLORS.primaryLight} />
         <Text style={styles.permTitle}>Camera Permission Required</Text>
         <Text style={styles.permSubtitle}>
@@ -101,10 +101,10 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
         <TouchableOpacity style={styles.permBtn} onPress={requestPermission}>
           <Text style={styles.permBtnText}>Grant Camera Access</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.backLink} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backLink} onPress={() => router.back()}>
           <Text style={styles.backLinkText}>Go Back</Text>
         </TouchableOpacity>
-      </SafeAreaView>
+      </View>
     );
   }
 
@@ -120,9 +120,17 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
         onBarcodeScanned={paused ? undefined : handleBarcodeScanned}
       />
 
-      <SafeAreaView style={styles.overlay} edges={['top', 'bottom']}>
+      <View
+        style={[
+          styles.overlay,
+          {
+            paddingTop: insets.top + SPACING.md,
+            paddingBottom: Math.max(insets.bottom, SPACING.md) + SPACING.sm,
+          },
+        ]}
+      >
         <View style={styles.topBar}>
-          <TouchableOpacity style={styles.roundIconBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.roundIconBtn} onPress={() => router.back()}>
             <Ionicons name="close" size={24} color={COLORS.textOnPrimary} />
           </TouchableOpacity>
           <Text style={styles.topTitle}>Fast Live Scanner</Text>
@@ -151,7 +159,7 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
         <View style={styles.bottomControls}>
           <TouchableOpacity
             style={styles.controlBtn}
-            onPress={() => navigation.navigate('ProductForm')}
+            onPress={() => router.push('/products/form')}
           >
             <Ionicons name="create-outline" size={22} color={COLORS.textOnPrimary} />
           </TouchableOpacity>
@@ -168,11 +176,11 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
             <Ionicons name="camera-reverse-outline" size={22} color={COLORS.textOnPrimary} />
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
 
       {notFoundCode ? (
         <View style={styles.sheetBackdrop}>
-          <View style={styles.sheet}>
+          <SafeBottomSheet>
             <View style={styles.sheetBadge}>
               <Ionicons name="alert-circle" size={22} color={COLORS.danger} />
               <Text style={styles.sheetBadgeText}>Product Not Found</Text>
@@ -189,21 +197,24 @@ export const ScannerScreen: React.FC<Props> = ({ navigation, route }) => {
               <TouchableOpacity
                 style={styles.addProductBtn}
                 onPress={() =>
-                  navigation.replace('ProductForm', {
-                    prefillBarcode: notFoundCode.value,
-                    prefillBarcodeType: notFoundCode.type,
+                  router.replace({
+                    pathname: '/products/form',
+                    params: {
+                      prefillBarcode: notFoundCode.value,
+                      prefillBarcodeType: notFoundCode.type,
+                    },
                   })
                 }
               >
                 <Text style={styles.addProductText}>+ Add Product</Text>
               </TouchableOpacity>
             </View>
-          </View>
+          </SafeBottomSheet>
         </View>
       ) : null}
     </View>
   );
-};
+}
 
 const CORNER_SIZE = 28;
 const CORNER_WIDTH = 4;
@@ -239,7 +250,7 @@ const styles = StyleSheet.create({
   permBtnText: { color: COLORS.textOnPrimary, fontSize: 15, fontWeight: '700' },
   backLink: { marginTop: SPACING.lg },
   backLinkText: { color: COLORS.textMuted, fontSize: 14 },
-  overlay: { flex: 1, justifyContent: 'space-between', padding: SPACING.lg },
+  overlay: { flex: 1, justifyContent: 'space-between', paddingHorizontal: SPACING.lg },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -345,12 +356,6 @@ const styles = StyleSheet.create({
     ...(StyleSheet.absoluteFill as object),
     backgroundColor: 'rgba(0,0,0,0.65)',
     justifyContent: 'flex-end',
-  },
-  sheet: {
-    backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.xl,
-    borderTopRightRadius: RADIUS.xl,
-    padding: SPACING.xl,
   },
   sheetBadge: {
     flexDirection: 'row',

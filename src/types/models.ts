@@ -66,26 +66,3 @@ export interface StockMovement {
   note: string;
   createdAt?: Timestamp;
 }
-
-export type RootStackParamList = {
-  AuthStack: undefined;
-  MainTabs: undefined;
-  Scanner: { returnToForm?: boolean } | undefined;
-  ProductDetails: { productId: string };
-  ProductForm: { productId?: string; prefillBarcode?: string; prefillBarcodeType?: string } | undefined;
-  CodeGenerator: { productId: string };
-  StockMovements: { productId?: string } | undefined;
-};
-
-export type AuthStackParamList = {
-  Login: undefined;
-  Register: undefined;
-  ForgotPassword: undefined;
-};
-
-export type MainTabParamList = {
-  Home: undefined;
-  History: undefined;
-  Products: undefined;
-  Profile: undefined;
-};

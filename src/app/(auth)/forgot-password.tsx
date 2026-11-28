@@ -8,14 +8,11 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useAuth } from '../../context/AuthContext';
-import { COLORS, RADIUS, SPACING } from '../../theme/colors';
-import { AuthStackParamList } from '../../types/models';
+import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
+import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
-type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
-
-export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
+export default function ForgotPasswordScreen() {
   const { resetPassword, loading, error, clearError } = useAuth();
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
@@ -41,7 +38,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={20} color={COLORS.textPrimary} />
           <Text style={styles.backText}>Back to Login</Text>
         </TouchableOpacity>
@@ -95,7 +92,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
       </View>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
   container: {
