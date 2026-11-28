@@ -1,8 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   TextInput,
@@ -11,29 +9,22 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
-import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import { useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { QrCodeSvgRef, generateUniqueQrValue, shareQrCodeRef } from '@/utils/qrShare';
 
 type QrMode = 'qr' | 'barcode' | 'custom';
 
-function createNewQrToken(): string {
-  return `SQ-${Date.now().toString(36).toUpperCase()}-${Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase()}`;
-}
-
 export default function CodeGeneratorScreen() {
   const { productId } = useLocalSearchParams<{ productId?: string }>();
-  const { getProductById } = useInventory();
+  const { products, getProductById } = useInventory();
   const product = productId ? getProductById(productId) : undefined;
 
+  const existingCodes = useMemo(() => new Set(products.map((p) => p.barcode)), [products]);
   const [mode, setMode] = useState<QrMode>(product ? 'qr' : 'custom');
-  const [customValue, setCustomValue] = useState(createNewQrToken);
-  const qrRef = useRef<{ toDataURL: (cb: (data: string) => void) => void } | null>(null);
+  const [customValue, setCustomValue] = useState(() => generateUniqueQrValue(existingCodes));
+  const qrRef = useRef<QrCodeSvgRef | null>(null);
 
   const qrValue =
     mode === 'qr' && product
@@ -42,32 +33,13 @@ export default function CodeGeneratorScreen() {
       ? product.barcode || product.id
       : customValue.trim() || 'Scanqivo';
 
-  const handleShareImage = async () => {
-    if (!qrRef.current) {
-      await Share.share({ message: `${product?.name ?? 'Scanqivo'} — Code: ${qrValue}` });
-      return;
-    }
-
-    qrRef.current.toDataURL(async (base64Data: string) => {
-      try {
-        const fileName = product ? `scanqivo_${product.id}.png` : `scanqivo_qr_${Date.now()}.png`;
-        const fileUri = `${FileSystem.cacheDirectory}${fileName}`;
-        await FileSystem.writeAsStringAsync(fileUri, base64Data, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(fileUri, {
-            mimeType: 'image/png',
-            dialogTitle: `Share ${product?.name ?? 'Scanqivo'} QR Code`,
-          });
-        } else {
-          Alert.alert('Saved', `QR image saved to ${fileUri}`);
-        }
-      } catch (err) {
-        Alert.alert('Share Error', (err as Error).message);
-      }
-    });
-  };
+  const handleShareImage = () =>
+    shareQrCodeRef(
+      qrRef.current,
+      product?.name ?? 'Scanqivo',
+      qrValue,
+      product ? `scanqivo_${product.id}` : `scanqivo_qr_${Date.now()}`
+    );
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
@@ -111,7 +83,7 @@ export default function CodeGeneratorScreen() {
           />
           <TouchableOpacity
             style={styles.regenBtn}
-            onPress={() => setCustomValue(createNewQrToken())}
+            onPress={() => setCustomValue(generateUniqueQrValue(existingCodes))}
           >
             <Ionicons name="refresh" size={20} color={COLORS.textOnPrimary} />
           </TouchableOpacity>

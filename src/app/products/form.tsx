@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -14,24 +14,13 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import QRCode from 'react-native-qrcode-svg';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { QrCodeSvgRef, generateUniqueQrValue, shareQrCodeRef } from '@/utils/qrShare';
 
 const PRESET_CATEGORIES = ['Electronics', 'Beverage', 'Accessories', 'Grocery', 'General'];
-
-/** Generates a valid internal-use 13-digit EAN-13 barcode (prefix 200). */
-function generateInternalEan13(): string {
-  const randomNine = String(Math.floor(100000000 + Math.random() * 900000000));
-  const base12 = `200${randomNine}`;
-  let sum = 0;
-  for (let i = 0; i < 12; i += 1) {
-    const digit = Number(base12[i]);
-    sum += i % 2 === 0 ? digit : digit * 3;
-  }
-  const checkDigit = (10 - (sum % 10)) % 10;
-  return `${base12}${checkDigit}`;
-}
 
 export default function ProductFormScreen() {
   const { productId, prefillBarcode, prefillBarcodeType } = useLocalSearchParams<{
@@ -39,8 +28,14 @@ export default function ProductFormScreen() {
     prefillBarcode?: string;
     prefillBarcodeType?: string;
   }>();
-  const { getProductById, addProduct, editProduct, pendingFormScan, setPendingFormScan } =
+  const { products, getProductById, addProduct, editProduct, pendingFormScan, setPendingFormScan } =
     useInventory();
+
+  const existingCodes = useMemo(
+    () => new Set(products.map((p) => p.barcode)),
+    [products]
+  );
+  const qrRef = useRef<QrCodeSvgRef | null>(null);
 
   const existing = productId ? getProductById(productId) : undefined;
   const isEditing = Boolean(existing);
@@ -203,7 +198,7 @@ export default function ProductFormScreen() {
         <View style={styles.barcodeRow}>
           <TextInput
             style={[styles.input, styles.flex]}
-            placeholder="e.g. 4891234567890"
+            placeholder="Scan, type, or tap New QR"
             placeholderTextColor={COLORS.textMuted}
             value={barcode}
             onChangeText={setBarcode}
@@ -211,12 +206,12 @@ export default function ProductFormScreen() {
           <TouchableOpacity
             style={styles.generateInlineBtn}
             onPress={() => {
-              setBarcode(generateInternalEan13());
-              setBarcodeType('ean13');
+              setBarcode(generateUniqueQrValue(existingCodes));
+              setBarcodeType('qr');
             }}
           >
             <Ionicons name="qr-code-outline" size={18} color={COLORS.primaryDark} />
-            <Text style={styles.generateInlineText}>New</Text>
+            <Text style={styles.generateInlineText}>New QR</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.scanInlineBtn}
@@ -225,6 +220,54 @@ export default function ProductFormScreen() {
             <Ionicons name="scan-outline" size={20} color={COLORS.textOnPrimary} />
           </TouchableOpacity>
         </View>
+
+        {barcode.trim() && barcodeType.includes('qr') ? (
+          <View style={styles.qrPreviewCard}>
+            <View style={styles.qrBox}>
+              <QRCode
+                value={barcode.trim()}
+                size={110}
+                color={COLORS.textPrimary}
+                backgroundColor="#FFFFFF"
+                getRef={(ref) => {
+                  qrRef.current = ref;
+                }}
+              />
+            </View>
+            <View style={styles.qrPreviewInfo}>
+              <Text style={styles.qrPreviewTitle}>Unique Product QR</Text>
+              <Text style={styles.qrPreviewCode} numberOfLines={1}>
+                {barcode.trim()}
+              </Text>
+              <View style={styles.qrPreviewActions}>
+                <TouchableOpacity
+                  style={styles.qrSmallBtn}
+                  onPress={() => {
+                    setBarcode(generateUniqueQrValue(existingCodes));
+                    setBarcodeType('qr');
+                  }}
+                >
+                  <Ionicons name="refresh" size={15} color={COLORS.primaryDark} />
+                  <Text style={styles.qrSmallBtnText}>Regenerate</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.qrSmallBtn}
+                  onPress={() =>
+                    shareQrCodeRef(
+                      qrRef.current,
+                      name.trim() || 'New Product',
+                      barcode.trim(),
+                      `scanqivo_${barcode.trim()}`
+                    )
+                  }
+                >
+                  <Ionicons name="share-outline" size={15} color={COLORS.primaryDark} />
+                  <Text style={styles.qrSmallBtnText}>Share</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <Text style={styles.label}>Category</Text>
         <ScrollView
@@ -405,6 +448,56 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  qrPreviewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    marginTop: SPACING.md,
+  },
+  qrBox: {
+    padding: 6,
+    backgroundColor: '#FFFFFF',
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.divider,
+  },
+  qrPreviewInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  qrPreviewTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+  },
+  qrPreviewCode: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+  },
+  qrPreviewActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 6,
+  },
+  qrSmallBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: RADIUS.full,
+  },
+  qrSmallBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primaryDark,
   },
   chipRow: {
     gap: 8,
