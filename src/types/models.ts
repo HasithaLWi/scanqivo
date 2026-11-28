@@ -10,6 +10,14 @@ export interface UserProfile {
   updatedAt?: Timestamp;
 }
 
+export interface Category {
+  id: string;
+  name: string;
+  nameLower: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export interface Product {
   id: string;
   name: string;

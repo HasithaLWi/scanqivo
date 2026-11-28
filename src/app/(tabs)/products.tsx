@@ -18,17 +18,20 @@ import { Product } from '@/types/models';
 import { formatCurrency } from '@/utils/formatters';
 
 export default function ProductsScreen() {
-  const { products, loading } = useInventory();
+  const { products, categories: storedCategories, loading } = useInventory();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const categories = useMemo(() => {
     const set = new Set<string>(['All']);
+    for (const c of storedCategories) {
+      if (c.name) set.add(c.name);
+    }
     for (const p of products) {
       if (p.category) set.add(p.category);
     }
     return Array.from(set);
-  }, [products]);
+  }, [products, storedCategories]);
 
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();

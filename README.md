@@ -12,7 +12,7 @@ Scanqivo is a cross-platform (Android-first) mobile inventory management applica
 - **Authentication (Firebase Auth):** Registration, email/password login, password reset, persistent sessions via `AsyncStorage`, and profile management.
 - **Dashboard:** Live KPIs (Total Products, Total Scans, Found Rate %, Today's Scans, Total Inventory Value), low-stock alerts, and recent scan activity.
 - **Fast Live Barcode & QR Scanner (`expo-camera`):** Continuous frame scanning (no shutter button needed) with haptic feedback, torch toggle, front/back camera switch, and instant `Found` → Product Details or `Not Found` → Add Product pre-fill.
-- **Product Management (CRUD):** Create, read, update, and delete products with atomic `barcodeIndex` uniqueness checks in Cloud Firestore, category filtering, and live search by name or barcode.
+- **Product Management (CRUD):** Create, read, update, and delete products with atomic `barcodeIndex` uniqueness checks in Cloud Firestore, user-scoped category CRUD (`categories` subcollection with case-insensitive uniqueness), and live search by name or barcode.
 - **Stock Movement Audit:** Stock In, Stock Out, and Exact Adjustment modal with full `stockMovements` history.
 - **QR Code Generator & Sharing:** Generate `scanqivo://product/{id}` or raw barcode QR codes and export/share as PNG images.
 - **Cloud Image Uploads (Supabase Storage):** Capture product photos via camera or gallery and upload to the `product-images` bucket.
@@ -38,6 +38,7 @@ src/
 │   ├── AuthContext.tsx      # Global auth state & actions
 │   └── InventoryContext.tsx # Real-time Firestore listeners & inventory actions
 ├── services/
+│   ├── categoryService.ts   # User-scoped categories CRUD with case-insensitive uniqueness
 │   ├── productService.ts    # Transactional Firestore CRUD & barcodeIndex
 │   ├── historyService.ts    # Scan history & stock movement listeners/writers
 │   └── storageService.ts    # Private Supabase Storage signed-URL upload & cleanup

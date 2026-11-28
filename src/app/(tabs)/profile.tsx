@@ -106,6 +106,15 @@ export default function ProfileScreen() {
 
       <TouchableOpacity
         style={styles.menuBtn}
+        onPress={() => router.push('/products/categories')}
+      >
+        <Ionicons name="pricetags-outline" size={20} color={COLORS.textPrimary} />
+        <Text style={styles.menuBtnText}>Manage Categories</Text>
+        <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.menuBtn}
         onPress={() => router.push('/products/movements')}
       >
         <Ionicons name="swap-vertical-outline" size={20} color={COLORS.textPrimary} />

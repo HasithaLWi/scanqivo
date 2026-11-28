@@ -17,10 +17,9 @@ import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
+import { DEFAULT_CATEGORIES } from '@/services/categoryService';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 import { QrCodeSvgRef, generateUniqueQrValue, shareQrCodeRef } from '@/utils/qrShare';
-
-const PRESET_CATEGORIES = ['Electronics', 'Beverage', 'Accessories', 'Grocery', 'General'];
 
 export default function ProductFormScreen() {
   const { productId, prefillBarcode, prefillBarcodeType } = useLocalSearchParams<{
@@ -28,17 +27,34 @@ export default function ProductFormScreen() {
     prefillBarcode?: string;
     prefillBarcodeType?: string;
   }>();
-  const { products, getProductById, addProduct, editProduct, pendingFormScan, setPendingFormScan } =
-    useInventory();
+  const {
+    products,
+    categories,
+    getProductById,
+    addProduct,
+    editProduct,
+    addCategory,
+    pendingFormScan,
+    setPendingFormScan,
+  } = useInventory();
+
+  const existing = productId ? getProductById(productId) : undefined;
+  const isEditing = Boolean(existing);
+
+  const categoryOptions = useMemo(() => {
+    const names =
+      categories.length > 0 ? categories.map((c) => c.name) : [...DEFAULT_CATEGORIES];
+    if (existing?.category && !names.includes(existing.category)) {
+      names.push(existing.category);
+    }
+    return names;
+  }, [categories, existing?.category]);
 
   const existingCodes = useMemo(
     () => new Set(products.map((p) => p.barcode)),
     [products]
   );
   const qrRef = useRef<QrCodeSvgRef | null>(null);
-
-  const existing = productId ? getProductById(productId) : undefined;
-  const isEditing = Boolean(existing);
 
   const [name, setName] = useState(existing?.name ?? '');
   const [barcode, setBarcode] = useState(existing?.barcode ?? prefillBarcode ?? '');
@@ -54,6 +70,9 @@ export default function ProductFormScreen() {
   const [description, setDescription] = useState(existing?.description ?? '');
   const [localImageUri, setLocalImageUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
 
   useEffect(() => {
     if (prefillBarcode) setBarcode(prefillBarcode);
@@ -269,13 +288,18 @@ export default function ProductFormScreen() {
           </View>
         ) : null}
 
-        <Text style={styles.label}>Category</Text>
+        <View style={styles.catHeaderRow}>
+          <Text style={styles.label}>Category</Text>
+          <TouchableOpacity onPress={() => router.push('/products/categories')}>
+            <Text style={styles.manageCatLink}>Manage</Text>
+          </TouchableOpacity>
+        </View>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipRow}
         >
-          {PRESET_CATEGORIES.map((cat) => {
+          {categoryOptions.map((cat) => {
             const active = category === cat;
             return (
               <TouchableOpacity
@@ -287,7 +311,53 @@ export default function ProductFormScreen() {
               </TouchableOpacity>
             );
           })}
+          <TouchableOpacity
+            style={styles.newCatChip}
+            onPress={() => setShowNewCategory((prev) => !prev)}
+          >
+            <Ionicons name={showNewCategory ? 'close' : 'add'} size={16} color={COLORS.primaryDark} />
+            <Text style={styles.newCatChipText}>{showNewCategory ? 'Cancel' : 'New'}</Text>
+          </TouchableOpacity>
         </ScrollView>
+
+        {showNewCategory ? (
+          <View style={styles.inlineCatRow}>
+            <TextInput
+              style={[styles.input, styles.flex]}
+              placeholder="Type new category name..."
+              placeholderTextColor={COLORS.textMuted}
+              value={newCategoryName}
+              onChangeText={setNewCategoryName}
+            />
+            <TouchableOpacity
+              style={[styles.inlineCatSaveBtn, addingCategory && styles.disabledBtn]}
+              disabled={addingCategory}
+              onPress={async () => {
+                if (!newCategoryName.trim()) {
+                  Alert.alert('Validation', 'Please enter a category name.');
+                  return;
+                }
+                setAddingCategory(true);
+                try {
+                  const created = await addCategory(newCategoryName);
+                  setCategory(created.name);
+                  setNewCategoryName('');
+                  setShowNewCategory(false);
+                } catch (err) {
+                  Alert.alert('Duplicate or Invalid Category', (err as Error).message);
+                } finally {
+                  setAddingCategory(false);
+                }
+              }}
+            >
+              {addingCategory ? (
+                <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
+              ) : (
+                <Text style={styles.inlineCatSaveText}>Add</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         <View style={styles.row}>
           <View style={styles.half}>
@@ -522,6 +592,52 @@ const styles = StyleSheet.create({
   },
   chipTextActive: {
     color: COLORS.textOnPrimary,
+  },
+  catHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+  },
+  manageCatLink: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primary,
+    marginBottom: 6,
+  },
+  newCatChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  newCatChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primaryDark,
+  },
+  inlineCatRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: SPACING.sm,
+    alignItems: 'center',
+  },
+  inlineCatSaveBtn: {
+    height: 46,
+    paddingHorizontal: 16,
+    borderRadius: RADIUS.md,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inlineCatSaveText: {
+    color: COLORS.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '700',
   },
   row: {
     flexDirection: 'row',

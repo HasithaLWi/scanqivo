@@ -16,6 +16,14 @@ import {
 } from '../services/productService';
 import { deleteProductImage, getSignedImageUrls, uploadProductImage } from '../services/storageService';
 import {
+  createCategory as createCategoryDoc,
+  deleteCategory as deleteCategoryDoc,
+  seedDefaultCategoriesIfNeeded,
+  subscribeToCategories,
+  updateCategory as updateCategoryDoc,
+} from '../services/categoryService';
+import {
+  Category,
   MovementType,
   Product,
   ProductInput,
@@ -39,6 +47,7 @@ export interface InventoryStats {
 
 interface InventoryContextValue {
   products: Product[];
+  categories: Category[];
   scanHistory: ScanHistoryItem[];
   stockMovements: StockMovement[];
   loading: boolean;
@@ -58,6 +67,9 @@ interface InventoryContextValue {
     amount: number,
     note: string
   ) => Promise<void>;
+  addCategory: (name: string) => Promise<Category>;
+  renameCategory: (category: Category, newName: string) => Promise<void>;
+  removeCategory: (category: Category) => Promise<void>;
   lookupBarcode: (barcode: string) => Promise<Product | null>;
   recordScan: (payload: {
     scannedValue: string;
@@ -74,6 +86,7 @@ const InventoryContext = createContext<InventoryContextValue | undefined>(undefi
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,11 +101,22 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     if (!user) {
       setProducts([]);
+      setCategories([]);
       setScanHistory([]);
       setStockMovements([]);
       setLoading(false);
       return;
     }
+
+    seedDefaultCategoriesIfNeeded(user.uid).catch((err) =>
+      console.warn('Category seed error:', (err as Error).message)
+    );
+
+    const unsubCategories = subscribeToCategories(
+      user.uid,
+      setCategories,
+      (err) => console.warn('Categories listener error:', err.message)
+    );
 
     setLoading(true);
     const unsubProducts = subscribeToProducts(
@@ -136,6 +160,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     return () => {
       unsubProducts();
+      unsubCategories();
       unsubScans();
       unsubMovements();
     };
@@ -287,6 +312,33 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [user]
   );
 
+  const addCategory = useCallback(
+    async (name: string): Promise<Category> => {
+      if (!user) throw new Error('You must be logged in.');
+      setError(null);
+      return createCategoryDoc(user.uid, name);
+    },
+    [user]
+  );
+
+  const renameCategory = useCallback(
+    async (category: Category, newName: string): Promise<void> => {
+      if (!user) throw new Error('You must be logged in.');
+      setError(null);
+      await updateCategoryDoc(user.uid, category, newName);
+    },
+    [user]
+  );
+
+  const removeCategory = useCallback(
+    async (category: Category): Promise<void> => {
+      if (!user) throw new Error('You must be logged in.');
+      setError(null);
+      await deleteCategoryDoc(user.uid, category);
+    },
+    [user]
+  );
+
   const lookupBarcode = useCallback(
     async (barcode: string): Promise<Product | null> => {
       const trimmed = barcode.trim();
@@ -332,6 +384,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const value = useMemo<InventoryContextValue>(
     () => ({
       products,
+      categories,
       scanHistory,
       stockMovements,
       loading,
@@ -342,6 +395,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       editProduct,
       removeProduct,
       adjustStock,
+      addCategory,
+      renameCategory,
+      removeCategory,
       lookupBarcode,
       recordScan,
       pendingFormScan,
@@ -350,6 +406,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }),
     [
       products,
+      categories,
       scanHistory,
       stockMovements,
       loading,
@@ -360,6 +417,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       editProduct,
       removeProduct,
       adjustStock,
+      addCategory,
+      renameCategory,
+      removeCategory,
       lookupBarcode,
       recordScan,
       pendingFormScan,

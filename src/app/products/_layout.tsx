@@ -33,6 +33,7 @@ export default function ProductsSubLayout() {
         <Stack.Screen name="form" options={{ title: 'Product' }} />
         <Stack.Screen name="code-generator" options={{ title: 'QR & Code Generator' }} />
         <Stack.Screen name="movements" options={{ title: 'Stock Movements' }} />
+        <Stack.Screen name="categories" options={{ title: 'Manage Categories' }} />
       </Stack>
     </View>
   );
