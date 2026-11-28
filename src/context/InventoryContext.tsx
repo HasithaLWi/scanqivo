@@ -14,7 +14,7 @@ import {
   subscribeToProducts,
   updateProduct,
 } from '../services/productService';
-import { deleteProductImage, uploadProductImage } from '../services/storageService';
+import { deleteProductImage, getSignedImageUrls, uploadProductImage } from '../services/storageService';
 import {
   MovementType,
   Product,
@@ -64,6 +64,8 @@ interface InventoryContextValue {
     scanType: ScanType;
     product: Product | null;
   }) => Promise<void>;
+  pendingFormScan: { barcode: string; barcodeType: string } | null;
+  setPendingFormScan: (scan: { barcode: string; barcodeType: string } | null) => void;
   clearError: () => void;
 }
 
@@ -76,6 +78,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pendingFormScan, setPendingFormScan] = useState<{
+    barcode: string;
+    barcodeType: string;
+  } | null>(null);
 
   const clearError = useCallback(() => setError(null), []);
 
@@ -91,9 +97,24 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setLoading(true);
     const unsubProducts = subscribeToProducts(
       user.uid,
-      (items) => {
+      async (items) => {
         setProducts(items);
         setLoading(false);
+        const paths = items
+          .map((p) => p.imagePath)
+          .filter((p): p is string => Boolean(p));
+        if (paths.length > 0) {
+          const signedMap = await getSignedImageUrls(paths);
+          if (Object.keys(signedMap).length > 0) {
+            setProducts((prev) =>
+              prev.map((p) =>
+                p.imagePath && signedMap[p.imagePath]
+                  ? { ...p, imageUrl: signedMap[p.imagePath] }
+                  : p
+              )
+            );
+          }
+        }
       },
       (err) => {
         setError(err.message);
@@ -323,6 +344,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       adjustStock,
       lookupBarcode,
       recordScan,
+      pendingFormScan,
+      setPendingFormScan,
       clearError,
     }),
     [
@@ -339,6 +362,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       adjustStock,
       lookupBarcode,
       recordScan,
+      pendingFormScan,
       clearError,
     ]
   );
