@@ -40,3 +40,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+
+assignment/
+markup/
+supabase.md
+descussion.md
+firebaceconfig.ts

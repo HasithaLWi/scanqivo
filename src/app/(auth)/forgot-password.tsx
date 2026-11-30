@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -9,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { useAuth } from '@/context/AuthContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
@@ -36,8 +40,14 @@ export default function ForgotPasswordScreen() {
   const displayError = localError || error;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.card}>
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <AuthBrandHeader compact />
+
+        <View style={styles.card}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={20} color={COLORS.textPrimary} />
           <Text style={styles.backText}>Back to Login</Text>
@@ -90,14 +100,15 @@ export default function ForgotPasswordScreen() {
           )}
         </TouchableOpacity>
       </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1, backgroundColor: COLORS.primaryDark },
   container: {
-    flex: 1,
-    backgroundColor: COLORS.primaryDark,
+    flexGrow: 1,
     justifyContent: 'center',
     padding: SPACING.lg,
   },

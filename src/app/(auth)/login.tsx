@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { useAuth } from '@/context/AuthContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
@@ -44,13 +45,7 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.brandHeader}>
-          <View style={styles.logoBadge}>
-            <Ionicons name="barcode-outline" size={38} color={COLORS.primary} />
-          </View>
-          <Text style={styles.brandTitle}>Scanqivo</Text>
-          <Text style={styles.brandSubtitle}>Scan • Manage • Track</Text>
-        </View>
+        <AuthBrandHeader />
 
         <View style={styles.card}>
           <Text style={styles.heading}>Welcome Back</Text>
@@ -142,31 +137,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: SPACING.lg,
-  },
-  brandHeader: {
-    alignItems: 'center',
-    marginBottom: SPACING.xl,
-  },
-  logoBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SPACING.sm,
-    elevation: 4,
-  },
-  brandTitle: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: COLORS.textOnPrimary,
-    letterSpacing: 0.5,
-  },
-  brandSubtitle: {
-    fontSize: 13,
-    color: COLORS.primaryLight,
-    marginTop: 2,
   },
   card: {
     backgroundColor: COLORS.surface,

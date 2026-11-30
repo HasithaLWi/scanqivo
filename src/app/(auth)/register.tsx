@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { AuthBrandHeader } from '@/components/AuthBrandHeader';
 import { useAuth } from '@/context/AuthContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
@@ -53,6 +54,8 @@ export default function RegisterScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        <AuthBrandHeader compact />
+
         <View style={styles.card}>
           <Text style={styles.heading}>Create Account</Text>
           <Text style={styles.subheading}>Start managing your inventory with Scanqivo</Text>
