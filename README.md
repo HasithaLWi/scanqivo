@@ -16,6 +16,7 @@ Scanqivo is a cross-platform (Android-first) mobile inventory management applica
 - **Stock Movement Audit:** Stock In, Stock Out, and Exact Adjustment modal with full `stockMovements` history.
 - **QR Code Generator & Sharing:** Generate `scanqivo://product/{id}` or raw barcode QR codes and export/share as PNG images.
 - **Cloud Image Uploads (Supabase Storage):** Capture product photos via camera or gallery and upload to the `product-images` bucket.
+- **POS External Scanner (Optional LAN Companion):** Separate, decoupled module that pairs over shop Wi-Fi (`TCP:47830`) with the Universal POS Desktop app using `expo-secure-store` credentials for Live Cart Scanning, POS Price & Stock Lookup, and Offline Warehouse Stocktake batches.
 
 ---
 

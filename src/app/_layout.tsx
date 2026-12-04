@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { InventoryProvider } from '@/context/InventoryContext';
+import { PosCompanionProvider } from '@/context/PosCompanionContext';
 import { COLORS } from '@/theme/colors';
 
 function RootStackNavigator() {
@@ -25,8 +26,11 @@ function RootStackNavigator() {
       </Stack.Protected>
 
       <Stack.Protected guard={!!user}>
+        <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="utility" />
         <Stack.Screen name="products" />
+        <Stack.Screen name="companion" />
         <Stack.Screen
           name="scanner"
           options={{ animation: 'slide_from_bottom' }}
@@ -45,8 +49,10 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <AuthProvider>
         <InventoryProvider>
-          <StatusBar style="light" />
-          <RootStackNavigator />
+          <PosCompanionProvider>
+            <StatusBar style="light" />
+            <RootStackNavigator />
+          </PosCompanionProvider>
         </InventoryProvider>
       </AuthProvider>
     </SafeAreaProvider>
