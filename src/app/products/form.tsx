@@ -19,7 +19,12 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { DEFAULT_CATEGORIES } from '@/services/categoryService';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
-import { QrCodeSvgRef, generateUniqueQrValue, shareQrCodeRef } from '@/utils/qrShare';
+import {
+  QrCodeSvgRef,
+  generateUniqueQrValue,
+  saveQrCodeToGallery,
+  shareQrCodeRef,
+} from '@/utils/qrShare';
 
 export default function ProductFormScreen() {
   const { productId, prefillBarcode, prefillBarcodeType } = useLocalSearchParams<{
@@ -246,6 +251,7 @@ export default function ProductFormScreen() {
               <QRCode
                 value={barcode.trim()}
                 size={110}
+                quietZone={10}
                 color={COLORS.textPrimary}
                 backgroundColor="#FFFFFF"
                 getRef={(ref) => {
@@ -268,6 +274,13 @@ export default function ProductFormScreen() {
                 >
                   <Ionicons name="refresh" size={15} color={COLORS.primaryDark} />
                   <Text style={styles.qrSmallBtnText}>Regenerate</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.qrSmallBtn}
+                  onPress={() => void saveQrCodeToGallery(qrRef.current, `scanqivo_${barcode.trim()}`)}
+                >
+                  <Ionicons name="download-outline" size={15} color={COLORS.primaryDark} />
+                  <Text style={styles.qrSmallBtnText}>Save</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.qrSmallBtn}
@@ -552,6 +565,7 @@ const styles = StyleSheet.create({
   },
   qrPreviewActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginTop: 6,
   },

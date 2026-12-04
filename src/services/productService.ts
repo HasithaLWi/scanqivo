@@ -11,6 +11,7 @@ import {
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { MovementType, Product, ProductInput } from '../types/models';
+import { pruneStockMovements } from './historyService';
 import { deleteProductImage } from './storageService';
 
 /**
@@ -101,6 +102,10 @@ export async function createProduct(
       });
     }
   });
+
+  if (input.quantity > 0) {
+    await pruneStockMovements(userId);
+  }
 
   return productRef.id;
 }
@@ -222,6 +227,8 @@ export async function adjustProductStock(
       createdAt: serverTimestamp(),
     });
   });
+
+  await pruneStockMovements(userId);
 }
 
 /**

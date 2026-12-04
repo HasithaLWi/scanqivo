@@ -17,10 +17,17 @@ import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 import { Product } from '@/types/models';
 import { formatCurrency } from '@/utils/formatters';
 
+const PAGE_SIZE = 20;
+
 export default function ProductsScreen() {
   const { products, categories: storedCategories, loading } = useInventory();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const filterKey = `${selectedCategory}::${search.trim().toLowerCase()}`;
+  const [pagination, setPagination] = useState<{ key: string; limit: number }>({
+    key: 'All::',
+    limit: PAGE_SIZE,
+  });
 
   const categories = useMemo(() => {
     const set = new Set<string>(['All']);
@@ -45,6 +52,23 @@ export default function ProductsScreen() {
       return matchesCat && matchesQuery;
     });
   }, [products, search, selectedCategory]);
+
+  const currentLimit = pagination.key === filterKey ? pagination.limit : PAGE_SIZE;
+
+  const paginatedProducts = useMemo(
+    () => filteredProducts.slice(0, currentLimit),
+    [filteredProducts, currentLimit]
+  );
+
+  const hasMore = paginatedProducts.length < filteredProducts.length;
+
+  const loadMore = () => {
+    if (!hasMore) return;
+    setPagination((prev) => ({
+      key: filterKey,
+      limit: (prev.key === filterKey ? prev.limit : PAGE_SIZE) + PAGE_SIZE,
+    }));
+  };
 
   const renderProduct = ({ item }: { item: Product }) => {
     const isLowStock = item.quantity <= item.lowStockThreshold;
@@ -135,12 +159,31 @@ export default function ProductsScreen() {
         </View>
       ) : (
         <FlatList
-          data={filteredProducts}
+          data={paginatedProducts}
           keyExtractor={(item) => item.id}
           numColumns={2}
           columnWrapperStyle={styles.row}
           contentContainerStyle={styles.listContent}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={5}
+          onEndReached={loadMore}
+          onEndReachedThreshold={0.4}
           renderItem={renderProduct}
+          ListFooterComponent={
+            filteredProducts.length > PAGE_SIZE ? (
+              <View style={styles.footerWrap}>
+                <Text style={styles.footerCount}>
+                  Showing {paginatedProducts.length} of {filteredProducts.length} products
+                </Text>
+                {hasMore ? (
+                  <TouchableOpacity style={styles.loadMoreBtn} onPress={loadMore}>
+                    <Text style={styles.loadMoreText}>Load More</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : undefined
+          }
           ListEmptyComponent={
             <View style={styles.emptyState}>
               <Ionicons name="cube-outline" size={56} color={COLORS.textMuted} />
@@ -295,6 +338,27 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     marginTop: 6,
+  },
+  footerWrap: {
+    alignItems: 'center',
+    paddingVertical: SPACING.md,
+    gap: SPACING.sm,
+  },
+  footerCount: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    fontWeight: '600',
+  },
+  loadMoreBtn: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primaryLight,
+  },
+  loadMoreText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.primaryDark,
   },
   fab: {
     position: 'absolute',

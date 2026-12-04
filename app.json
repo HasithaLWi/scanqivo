@@ -16,7 +16,7 @@
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/icon.png"
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -51,7 +51,15 @@
           }
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow Scanqivo to access your photos.",
+          "savePhotosPermission": "Allow Scanqivo to save generated QR images to your gallery.",
+          "granularPermissions": ["photo"]
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +13,12 @@ import QRCode from 'react-native-qrcode-svg';
 import { useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
-import { QrCodeSvgRef, generateUniqueQrValue, shareQrCodeRef } from '@/utils/qrShare';
+import {
+  QrCodeSvgRef,
+  generateUniqueQrValue,
+  saveQrCodeToGallery,
+  shareQrCodeRef,
+} from '@/utils/qrShare';
 
 type QrMode = 'qr' | 'barcode' | 'custom';
 
@@ -24,6 +30,7 @@ export default function CodeGeneratorScreen() {
   const existingCodes = useMemo(() => new Set(products.map((p) => p.barcode)), [products]);
   const [mode, setMode] = useState<QrMode>(product ? 'qr' : 'custom');
   const [customValue, setCustomValue] = useState(() => generateUniqueQrValue(existingCodes));
+  const [savingGallery, setSavingGallery] = useState(false);
   const qrRef = useRef<QrCodeSvgRef | null>(null);
 
   const qrValue =
@@ -33,13 +40,19 @@ export default function CodeGeneratorScreen() {
       ? product.barcode || product.id
       : customValue.trim() || 'Scanqivo';
 
+  const filePrefix = product ? `scanqivo_${product.id}` : 'scanqivo_qr';
+
   const handleShareImage = () =>
-    shareQrCodeRef(
-      qrRef.current,
-      product?.name ?? 'Scanqivo',
-      qrValue,
-      product ? `scanqivo_${product.id}` : `scanqivo_qr_${Date.now()}`
-    );
+    shareQrCodeRef(qrRef.current, product?.name ?? 'Scanqivo', qrValue, filePrefix);
+
+  const handleSaveToGallery = async () => {
+    setSavingGallery(true);
+    try {
+      await saveQrCodeToGallery(qrRef.current, filePrefix);
+    } finally {
+      setSavingGallery(false);
+    }
+  };
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
@@ -98,6 +111,7 @@ export default function CodeGeneratorScreen() {
           <QRCode
             value={qrValue}
             size={200}
+            quietZone={16}
             color={COLORS.textPrimary}
             backgroundColor="#FFFFFF"
             getRef={(ref) => {
@@ -110,10 +124,27 @@ export default function CodeGeneratorScreen() {
         <Text style={styles.codeValue}>{qrValue}</Text>
       </View>
 
-      <TouchableOpacity style={styles.shareBtn} onPress={handleShareImage}>
-        <Ionicons name="share-outline" size={20} color={COLORS.textOnPrimary} />
-        <Text style={styles.shareBtnText}>Share / Export QR Image</Text>
-      </TouchableOpacity>
+      <View style={styles.actionsRow}>
+        <TouchableOpacity
+          style={styles.saveGalleryBtn}
+          disabled={savingGallery}
+          onPress={handleSaveToGallery}
+        >
+          {savingGallery ? (
+            <ActivityIndicator size="small" color={COLORS.primaryDark} />
+          ) : (
+            <>
+              <Ionicons name="download-outline" size={20} color={COLORS.primaryDark} />
+              <Text style={styles.saveGalleryText}>Save to Gallery</Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        <TouchableOpacity style={styles.shareBtn} onPress={handleShareImage}>
+          <Ionicons name="share-outline" size={20} color={COLORS.textOnPrimary} />
+          <Text style={styles.shareBtnText}>Share PNG</Text>
+        </TouchableOpacity>
+      </View>
     </ScrollView>
   );
 }
@@ -176,7 +207,7 @@ const styles = StyleSheet.create({
   productName: { fontSize: 20, fontWeight: '800', color: COLORS.textPrimary },
   category: { fontSize: 13, color: COLORS.textMuted, marginTop: 2, marginBottom: SPACING.lg },
   qrWrapper: {
-    padding: SPACING.md,
+    padding: 4,
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -190,8 +221,26 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textAlign: 'center',
   },
-  shareBtn: {
+  actionsRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
     marginTop: SPACING.xl,
+  },
+  saveGalleryBtn: {
+    flex: 1,
+    height: 52,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primaryLight,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  saveGalleryText: { color: COLORS.primaryDark, fontSize: 15, fontWeight: '700' },
+  shareBtn: {
+    flex: 1,
     backgroundColor: COLORS.primary,
     height: 52,
     borderRadius: RADIUS.full,
@@ -200,5 +249,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
   },
-  shareBtnText: { color: COLORS.textOnPrimary, fontSize: 16, fontWeight: '700' },
+  shareBtnText: { color: COLORS.textOnPrimary, fontSize: 15, fontWeight: '700' },
 });

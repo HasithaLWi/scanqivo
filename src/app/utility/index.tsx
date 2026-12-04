@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -18,7 +19,12 @@ import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { SafeBottomSheet } from '@/components/SafeBottomSheet';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
-import { QrCodeSvgRef, generateUniqueQrValue, shareQrCodeRef } from '@/utils/qrShare';
+import {
+  QrCodeSvgRef,
+  generateUniqueQrValue,
+  saveQrCodeToGallery,
+  shareQrCodeRef,
+} from '@/utils/qrShare';
 
 type UtilityTab = 'scan' | 'generate';
 type GeneratePreset = 'url' | 'text' | 'wifi' | 'unique';
@@ -96,6 +102,7 @@ export default function QrBarcodeStudioScreen() {
   const [wifiSsid, setWifiSsid] = useState('');
   const [wifiPassword, setWifiPassword] = useState('');
   const [uniqueCode, setUniqueCode] = useState(() => generateUniqueQrValue());
+  const [savingGallery, setSavingGallery] = useState(false);
   const qrRef = useRef<QrCodeSvgRef | null>(null);
 
   const decodedDetails = useMemo(
@@ -326,6 +333,7 @@ export default function QrBarcodeStudioScreen() {
               <QRCode
                 value={qrValue}
                 size={190}
+                quietZone={16}
                 color={COLORS.textPrimary}
                 backgroundColor="#FFFFFF"
                 getRef={(ref) => {
@@ -346,7 +354,7 @@ export default function QrBarcodeStudioScreen() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={styles.shareBtn}
+              style={styles.secondaryBtn}
               onPress={() =>
                 shareQrCodeRef(
                   qrRef.current,
@@ -356,10 +364,32 @@ export default function QrBarcodeStudioScreen() {
                 )
               }
             >
-              <Ionicons name="share-outline" size={18} color={COLORS.textOnPrimary} />
-              <Text style={styles.primaryBtnText}>Share PNG</Text>
+              <Ionicons name="share-outline" size={18} color={COLORS.primaryDark} />
+              <Text style={styles.secondaryBtnText}>Share PNG</Text>
             </TouchableOpacity>
           </View>
+
+          <TouchableOpacity
+            style={styles.saveGalleryFullBtn}
+            disabled={savingGallery}
+            onPress={async () => {
+              setSavingGallery(true);
+              try {
+                await saveQrCodeToGallery(qrRef.current, 'scanqivo_studio');
+              } finally {
+                setSavingGallery(false);
+              }
+            }}
+          >
+            {savingGallery ? (
+              <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
+            ) : (
+              <>
+                <Ionicons name="download-outline" size={19} color={COLORS.textOnPrimary} />
+                <Text style={styles.primaryBtnText}>Save to Gallery</Text>
+              </>
+            )}
+          </TouchableOpacity>
         </ScrollView>
       )}
 
@@ -564,7 +594,7 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
   },
   qrBox: {
-    padding: SPACING.md,
+    padding: 4,
     backgroundColor: '#FFFFFF',
     borderRadius: RADIUS.lg,
     borderWidth: 1,
@@ -572,6 +602,15 @@ const styles = StyleSheet.create({
   },
   encodedValue: { fontSize: 12, color: COLORS.textSecondary, textAlign: 'center' },
   genActions: { flexDirection: 'row', gap: SPACING.md },
+  saveGalleryFullBtn: {
+    height: 48,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
   secondaryBtn: {
     flex: 1,
     height: 48,

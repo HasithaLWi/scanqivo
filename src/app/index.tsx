@@ -103,14 +103,15 @@ export default function WorkspaceHubScreen() {
           onPress={() => router.replace('/(tabs)/home')}
         >
           <View style={styles.heroTop}>
-            <View style={styles.heroBadge}>
+            {/* <View style={styles.heroBadge}>
               <Ionicons name="star" size={13} color={COLORS.primaryDark} />
               <Text style={styles.heroBadgeText}>MAIN FEATURE</Text>
-            </View>
+            </View> */}
+            <Text style={styles.heroTitle}>Scanqivo Stock Manager</Text>
             <Ionicons name="arrow-forward-circle" size={28} color={COLORS.textOnPrimary} />
           </View>
 
-          <Text style={styles.heroTitle}>Scanqivo Stock Manager</Text>
+
           <Text style={styles.heroSub}>
             Manage your cloud inventory, scan products, track stock movements, and generate product QRs.
           </Text>
@@ -180,8 +181,8 @@ export default function WorkspaceHubScreen() {
                   {posStatus === 'connected'
                     ? 'Connected'
                     : posConfig
-                    ? 'Paired'
-                    : 'Wi-Fi'}
+                      ? 'Paired'
+                      : 'Wi-Fi'}
                 </Text>
               </View>
             </View>

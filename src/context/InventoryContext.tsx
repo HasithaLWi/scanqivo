@@ -3,6 +3,8 @@ import { doc, collection } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import {
   logScanHistory,
+  pruneScanHistory,
+  pruneStockMovements,
   subscribeToScanHistory,
   subscribeToStockMovements,
 } from '../services/historyService';
@@ -157,6 +159,9 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setStockMovements,
       (err) => console.warn('Stock movements listener error:', err.message)
     );
+
+    void pruneScanHistory(user.uid);
+    void pruneStockMovements(user.uid);
 
     return () => {
       unsubProducts();
