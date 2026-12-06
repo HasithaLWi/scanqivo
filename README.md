@@ -2,8 +2,8 @@
 
 <img src="assets\android-icon-foreground.png" alt="Scanqivo Logo" width="160" />
 
-<div style="text-align: center; font-size: 40px; font-weight: bold;" >
-<h1>Scanqivo</h1>
+<div style="text-align: center; font-size: 50px; font-weight: bold;" >
+Scanqivo
 </div>
 **Smart Mobile Stock Manager, QR & Barcode Studio & Wireless External POS Scanner**
 
