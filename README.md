@@ -2,9 +2,8 @@
 
 <img src="assets\android-icon-foreground.png" alt="Scanqivo Logo" width="160" />
 
-<div style="text-align: center; font-size: 50px; font-weight: bold;" >
-Scanqivo
-</div>
+# Scanqivo
+
 **Smart Mobile Stock Manager, QR & Barcode Studio & Wireless External POS Scanner**
 
 *Built for **ITS 2127 – Advanced Mobile Developer (AMD)** using React Native & Expo*
