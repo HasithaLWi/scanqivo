@@ -50,5 +50,5 @@ build-*.tar.gz
 # local coursework briefs, assistant settings & private study notes
 assignment/
 markup/
-.claude/
 doc/
+.claude/

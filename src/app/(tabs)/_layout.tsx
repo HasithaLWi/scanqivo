@@ -1,12 +1,17 @@
 import React, { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Pressable, Text, TouchableOpacity, View } from 'react-native';
 import { Tabs, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ServiceSwitcherSheet } from '@/components/ServiceSwitcherSheet';
-import { COLORS } from '@/theme/colors';
+import { COLORS, RADIUS } from '@/theme/colors';
 
 type IconName = keyof typeof Ionicons.glyphMap;
+type TabScreenOptionsObj = Exclude<
+  NonNullable<React.ComponentProps<typeof Tabs>['screenOptions']>,
+  (...args: never[]) => unknown
+>;
+type TabBarButtonProps = Parameters<NonNullable<TabScreenOptionsObj['tabBarButton']>>[0];
 
 function makeTabIcon(activeIcon: IconName, inactiveIcon: IconName) {
   function TabBarIcon({
@@ -29,6 +34,87 @@ function makeTabIcon(activeIcon: IconName, inactiveIcon: IconName) {
   return TabBarIcon;
 }
 
+function AnimatedTabButton({
+  children,
+  style,
+  onPress,
+  onPressIn,
+  onPressOut,
+  onLongPress,
+  testID,
+  role,
+  'aria-label': ariaLabel,
+  'aria-selected': ariaSelected,
+  accessibilityLabel,
+  accessibilityState,
+}: TabBarButtonProps) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const isFocused = Boolean(ariaSelected ?? accessibilityState?.selected);
+
+  const handlePressIn: NonNullable<TabBarButtonProps['onPressIn']> = (e) => {
+    Animated.spring(scale, {
+      toValue: 0.91,
+      useNativeDriver: true,
+      speed: 42,
+      bounciness: 4,
+    }).start();
+    onPressIn?.(e);
+  };
+
+  const handlePressOut: NonNullable<TabBarButtonProps['onPressOut']> = (e) => {
+    Animated.spring(scale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 24,
+      bounciness: 10,
+    }).start();
+    onPressOut?.(e);
+  };
+
+  return (
+    <Pressable
+      onPress={onPress ? (e) => onPress(e) : undefined}
+      onLongPress={onLongPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      testID={testID}
+      role={role}
+      aria-label={ariaLabel}
+      aria-selected={ariaSelected}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
+      style={[
+        style,
+        {
+          backgroundColor: 'transparent',
+          padding: 0,
+          paddingVertical: 2,
+          justifyContent: 'center',
+        },
+      ]}
+    >
+      <Animated.View
+        style={{
+          transform: [{ scale }],
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 14,
+          paddingVertical: 4,
+          minWidth: 68,
+          borderRadius: RADIUS.full,
+          backgroundColor: isFocused ? COLORS.primaryLight : 'transparent',
+        }}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function renderTabButton(props: TabBarButtonProps) {
+  return <AnimatedTabButton {...props} />;
+}
+
 /**
  * Tabs _layout.tsx: manages the 4 Stock Manager tabs (Home, History, Products, Profile),
  * shared emerald headers, safe-area bottom insets, and quick Service Switcher trigger.
@@ -48,12 +134,13 @@ export default function TabsLayout() {
           headerShadowVisible: false,
           tabBarActiveTintColor: COLORS.primary,
           tabBarInactiveTintColor: COLORS.textMuted,
+          tabBarButton: renderTabButton,
           tabBarStyle: {
             backgroundColor: COLORS.surface,
             borderTopColor: COLORS.border,
-            height: 54 + bottomPadding,
+            height: 62 + bottomPadding,
             paddingBottom: bottomPadding,
-            paddingTop: 6,
+            paddingTop: 4,
           },
           tabBarLabelStyle: {
             fontSize: 12,
