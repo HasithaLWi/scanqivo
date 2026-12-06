@@ -26,8 +26,9 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# OS / macOS
 .DS_Store
+Thumbs.db
 *.pem
 
 # local env files
@@ -41,10 +42,13 @@ yarn-error.*
 /ios
 /android
 
+# local build artifacts
+*.apk
+*.aab
+build-*.tar.gz
 
+# local coursework briefs, assistant settings & private study notes
 assignment/
 markup/
-supabase.md
-descussion.md
-firebaceconfig.ts
-assets/images/*
+.claude/
+doc/

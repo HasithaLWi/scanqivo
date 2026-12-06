@@ -25,6 +25,7 @@ export const AuthBrandHeader: React.FC<AuthBrandHeaderProps> = ({ compact = fals
   );
 };
 
+
 const styles = StyleSheet.create({
   brandHeader: {
     alignItems: 'center',
