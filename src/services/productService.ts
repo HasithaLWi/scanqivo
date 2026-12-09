@@ -10,7 +10,8 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
-import { MovementType, Product, ProductInput } from '../types/models';
+import { MovementType, Product, ProductInput, UserProfile } from '../types/models';
+import { getProductLimitReachedMessage } from '../utils/accountAccess';
 import { pruneStockMovements } from './historyService';
 import { deleteProductImage } from './storageService';
 
@@ -48,25 +49,51 @@ export function subscribeToProducts(
 }
 
 /**
- * Creates a product and its barcodeIndex entry atomically, preventing duplicate barcodes.
+ * Creates a product and its barcodeIndex entry atomically, preventing duplicate barcodes
+ * and enforcing account approval and product limits.
  */
 export async function createProduct(
   userId: string,
   input: ProductInput,
-  preGeneratedId?: string
+  preGeneratedId?: string,
+  knownProductCount = 0
 ): Promise<string> {
   const trimmedBarcode = input.barcode.trim();
+  const userRef = doc(db, 'users', userId);
   const productRef = preGeneratedId
     ? doc(db, 'users', userId, 'products', preGeneratedId)
     : doc(collection(db, 'users', userId, 'products'));
   const barcodeRef = doc(db, 'users', userId, 'barcodeIndex', toBarcodeKey(trimmedBarcode));
 
   await runTransaction(db, async (tx) => {
+    const userSnap = await tx.get(userRef);
+    const existingBarcode = trimmedBarcode ? await tx.get(barcodeRef) : null;
+
+    if (!userSnap.exists()) {
+      throw new Error('Your account is no longer active. Please contact your administrator.');
+    }
+
+    const userData = userSnap.data() as Partial<UserProfile>;
+    if (userData.status === 'suspended') {
+      throw new Error('Your account has been suspended. Please contact your administrator.');
+    }
+    if (userData.stockAccess !== 'approved') {
+      throw new Error('Stock Manager access is waiting for administrator approval.');
+    }
+
+    const currentCount =
+      typeof userData.productCount === 'number'
+        ? userData.productCount
+        : Math.max(0, knownProductCount);
+    if (typeof userData.productLimit === 'number' && currentCount >= userData.productLimit) {
+      throw new Error(getProductLimitReachedMessage(userData.productLimit));
+    }
+
+    if (existingBarcode?.exists()) {
+      throw new Error(`A product with barcode "${trimmedBarcode}" already exists.`);
+    }
+
     if (trimmedBarcode) {
-      const existingBarcode = await tx.get(barcodeRef);
-      if (existingBarcode.exists()) {
-        throw new Error(`A product with barcode "${trimmedBarcode}" already exists.`);
-      }
       tx.set(barcodeRef, {
         productId: productRef.id,
         createdAt: serverTimestamp(),
@@ -101,6 +128,11 @@ export async function createProduct(
         createdAt: serverTimestamp(),
       });
     }
+
+    tx.update(userRef, {
+      productCount: currentCount + 1,
+      updatedAt: serverTimestamp(),
+    });
   });
 
   if (input.quantity > 0) {
@@ -160,16 +192,33 @@ export async function updateProduct(
 }
 
 /**
- * Deletes a product, removes its barcodeIndex entry, and cleans up its Supabase image.
+ * Deletes a product, removes its barcodeIndex entry, updates productCount, and cleans up its image.
  */
-export async function deleteProduct(userId: string, product: Product): Promise<void> {
+export async function deleteProduct(
+  userId: string,
+  product: Product,
+  knownProductCount = 0
+): Promise<void> {
+  const userRef = doc(db, 'users', userId);
   const productRef = doc(db, 'users', userId, 'products', product.id);
 
   await runTransaction(db, async (tx) => {
+    const userSnap = await tx.get(userRef);
     tx.delete(productRef);
     if (product.barcode?.trim()) {
       const barcodeRef = doc(db, 'users', userId, 'barcodeIndex', toBarcodeKey(product.barcode));
       tx.delete(barcodeRef);
+    }
+    if (userSnap.exists()) {
+      const userData = userSnap.data() as Partial<UserProfile>;
+      const prevCount =
+        typeof userData.productCount === 'number'
+          ? userData.productCount
+          : Math.max(1, knownProductCount);
+      tx.update(userRef, {
+        productCount: Math.max(0, prevCount - 1),
+        updatedAt: serverTimestamp(),
+      });
     }
   });
 

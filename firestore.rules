@@ -1,28 +1,89 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function userData(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isUserDocApprovedActive(data) {
+      let status = ('status' in data && data.status is string) ? data.status : 'active';
+      let access = ('stockAccess' in data && data.stockAccess is string) ? data.stockAccess : 'pending';
+      return status == 'active' && access == 'approved';
+    }
+
+    function isApprovedActiveUser(userId) {
+      return isOwner(userId) && userExists(userId) && isUserDocApprovedActive(userData(userId));
+    }
+
+    function canCreateProductWithLimit(data) {
+      let hasLimit = ('productLimit' in data && data.productLimit is int);
+      let currentCount = ('productCount' in data && data.productCount is int) ? data.productCount : 0;
+      return !hasLimit || currentCount < data.productLimit;
+    }
+
+    function canCreateOwnProfile(userId) {
+      let incoming = request.resource.data;
+      return isOwner(userId)
+        && incoming.uid == userId
+        && (!('role' in incoming) || incoming.role == 'owner')
+        && (!('status' in incoming) || incoming.status == 'active')
+        && (!('stockAccess' in incoming) || incoming.stockAccess == 'pending')
+        && (!('productLimit' in incoming) || incoming.productLimit == 25)
+        && (!('productCount' in incoming) || incoming.productCount == 0)
+        && (!('isAdmin' in incoming) || incoming.isAdmin == false);
+    }
+
+    function canUpdateOwnProfile() {
+      let status = ('status' in resource.data && resource.data.status is string) ? resource.data.status : 'active';
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let protectedUntouched = !changed.hasAny(['uid', 'email', 'role', 'status', 'stockAccess', 'productLimit', 'isAdmin']);
+      let prevCount = ('productCount' in resource.data && resource.data.productCount is int) ? resource.data.productCount : 0;
+      let countChanged = changed.hasAny(['productCount']);
+      let validCount = !countChanged || (
+        request.resource.data.productCount is int
+        && request.resource.data.productCount >= 0
+        && (
+          request.resource.data.productCount < prevCount
+          || !('productLimit' in resource.data && resource.data.productLimit is int)
+          || request.resource.data.productCount <= resource.data.productLimit
+        )
+      );
+      return status == 'active' && protectedUntouched && validCount;
+    }
+
     match /users/{userId} {
-      allow read, create, update: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId);
+      allow create: if canCreateOwnProfile(userId);
+      allow update: if isOwner(userId) && canUpdateOwnProfile();
       allow delete: if false;
 
       match /products/{productId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, update, delete: if isApprovedActiveUser(userId);
+        allow create: if isApprovedActiveUser(userId) && canCreateProductWithLimit(userData(userId));
       }
 
       match /barcodeIndex/{barcodeKey} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isApprovedActiveUser(userId);
       }
 
       match /scanHistory/{scanId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isApprovedActiveUser(userId);
       }
 
       match /stockMovements/{movementId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isApprovedActiveUser(userId);
       }
 
       match /categories/{categoryId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isApprovedActiveUser(userId);
       }
     }
   }

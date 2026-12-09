@@ -23,6 +23,11 @@ import {
   setAutoOpenStockManager,
 } from '@/storage/appPreferences';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import {
+  formatProductQuotaLabel,
+  getStockAccessStatus,
+  isStockManagerApproved,
+} from '@/utils/accountAccess';
 
 export default function WorkspaceHubScreen() {
   const insets = useSafeAreaInsets();
@@ -31,6 +36,10 @@ export default function WorkspaceHubScreen() {
   const { stats } = useInventory();
   const { config: posConfig, status: posStatus } = usePosCompanion();
   const { isStockBlocked, blockTitle, blockMessage, retryConnection } = useAppNetwork();
+
+  const stockApproved = isStockManagerApproved(profile);
+  const accessStatus = getStockAccessStatus(profile);
+  const needsApproval = !isStockBlocked && !stockApproved;
 
   const [checkingPref, setCheckingPref] = useState(choose !== 'true');
   const [autoOpenStock, setAutoOpenStock] = useState(false);
@@ -47,7 +56,7 @@ export default function WorkspaceHubScreen() {
       const offline = netState
         ? netState.isConnected === false || netState.isInternetReachable === false
         : false;
-      if (enabled && choose !== 'true' && !offline) {
+      if (enabled && choose !== 'true' && !offline && stockApproved) {
         router.replace('/(tabs)/home');
         return;
       }
@@ -56,7 +65,7 @@ export default function WorkspaceHubScreen() {
     return () => {
       active = false;
     };
-  }, [choose]);
+  }, [choose, stockApproved]);
 
   const handleToggleAutoOpen = async (val: boolean) => {
     setAutoOpenStock(val);
@@ -125,7 +134,10 @@ export default function WorkspaceHubScreen() {
 
         {/* Primary / Prioritized Main Feature */}
         <TouchableOpacity
-          style={[styles.heroCard, isStockBlocked && styles.heroCardBlocked]}
+          style={[
+            styles.heroCard,
+            (isStockBlocked || needsApproval) && styles.heroCardBlocked,
+          ]}
           activeOpacity={0.92}
           onPress={() => {
             if (isStockBlocked) {
@@ -142,20 +154,36 @@ export default function WorkspaceHubScreen() {
                 <Ionicons name="lock-closed" size={12} color={COLORS.warning} />
                 <Text style={styles.offlinePillText}>Needs Internet</Text>
               </View>
+            ) : needsApproval ? (
+              <View style={styles.offlinePill}>
+                <Ionicons
+                  name={accessStatus === 'rejected' ? 'close-circle' : 'hourglass-outline'}
+                  size={12}
+                  color={COLORS.warning}
+                />
+                <Text style={styles.offlinePillText}>
+                  {accessStatus === 'rejected' ? 'Access Declined' : 'Pending Approval'}
+                </Text>
+              </View>
             ) : (
               <Ionicons name="arrow-forward-circle" size={28} color={COLORS.textOnPrimary} />
             )}
           </View>
 
-
           <Text style={styles.heroSub}>
-            Manage your cloud inventory, scan products, track stock movements, and generate product QRs.
+            {needsApproval
+              ? 'Waiting for administrator approval to unlock cloud inventory. QR & Barcode Studio and External POS Scanner are ready below.'
+              : 'Manage your cloud inventory, scan products, track stock movements, and generate product QRs.'}
           </Text>
 
           <View style={styles.heroStats}>
             <View style={styles.heroStatPill}>
               <Ionicons name="cube-outline" size={14} color={COLORS.textOnPrimary} />
-              <Text style={styles.heroStatText}>{stats.totalProducts} Products</Text>
+              <Text style={styles.heroStatText}>
+                {typeof profile?.productLimit === 'number'
+                  ? `${formatProductQuotaLabel(profile, stats.totalProducts)} Products`
+                  : `${stats.totalProducts} Products`}
+              </Text>
             </View>
             <View style={styles.heroStatPill}>
               <Ionicons name="scan-outline" size={14} color={COLORS.textOnPrimary} />

@@ -10,7 +10,8 @@ import { PosCompanionProvider } from '@/context/PosCompanionContext';
 import { COLORS } from '@/theme/colors';
 
 function RootStackNavigator() {
-  const { user, initializing } = useAuth();
+  const { user, profile, initializing } = useAuth();
+  const isAllowedSession = Boolean(user) && profile?.status !== 'suspended';
 
   if (initializing) {
     return (
@@ -22,11 +23,11 @@ function RootStackNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={!user}>
+      <Stack.Protected guard={!isAllowedSession}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
 
-      <Stack.Protected guard={!!user}>
+      <Stack.Protected guard={isAllowedSession}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="utility" />

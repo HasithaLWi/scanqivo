@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -13,18 +14,26 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeBottomSheet } from '@/components/SafeBottomSheet';
 import { StockOfflineGate } from '@/components/StockOfflineGate';
+import { useAuth } from '@/context/AuthContext';
 import { useInventory } from '@/context/InventoryContext';
 import { useAppNetwork } from '@/context/NetworkContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 import { ScanType } from '@/types/models';
+import {
+  getProductLimitReachedMessage,
+  isStockManagerApproved,
+} from '@/utils/accountAccess';
 
 export default function ScannerScreen() {
   const { returnToForm } = useLocalSearchParams<{ returnToForm?: string }>();
   const isReturnToForm = returnToForm === 'true';
   const insets = useSafeAreaInsets();
 
-  const { lookupBarcode, recordScan, setPendingFormScan } = useInventory();
+  const { profile } = useAuth();
+  const { lookupBarcode, recordScan, setPendingFormScan, productLimit, limitReached } =
+    useInventory();
   const { isStockBlocked } = useAppNetwork();
+  const stockBlocked = isStockBlocked || !isStockManagerApproved(profile);
   const [permission, requestPermission] = useCameraPermissions();
 
   const [torch, setTorch] = useState(false);
@@ -85,7 +94,7 @@ export default function ScannerScreen() {
     setPaused(false);
   };
 
-  if (isStockBlocked) {
+  if (stockBlocked) {
     return (
       <StockOfflineGate>
         <View />
@@ -207,15 +216,22 @@ export default function ScannerScreen() {
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.addProductBtn}
-                onPress={() =>
+                onPress={() => {
+                  if (limitReached && productLimit !== null) {
+                    Alert.alert(
+                      'Product Limit Reached',
+                      getProductLimitReachedMessage(productLimit)
+                    );
+                    return;
+                  }
                   router.replace({
                     pathname: '/products/form',
                     params: {
                       prefillBarcode: notFoundCode.value,
                       prefillBarcodeType: notFoundCode.type,
                     },
-                  })
-                }
+                  });
+                }}
               >
                 <Text style={styles.addProductText}>+ Add Product</Text>
               </TouchableOpacity>

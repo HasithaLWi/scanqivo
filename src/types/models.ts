@@ -1,11 +1,20 @@
 import { Timestamp } from 'firebase/firestore';
 
+export type AccountStatus = 'active' | 'suspended';
+export type StockAccessStatus = 'pending' | 'approved' | 'rejected';
+
+export const DEFAULT_PRODUCT_LIMIT = 25;
+
 export interface UserProfile {
   uid: string;
   name: string;
   email: string;
   role: 'owner';
   photoURL: string | null;
+  status?: AccountStatus;
+  stockAccess?: StockAccessStatus;
+  productLimit?: number | null;
+  productCount?: number;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

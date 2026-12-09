@@ -3,8 +3,10 @@ import { Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-na
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeBottomSheet } from '@/components/SafeBottomSheet';
+import { useAuth } from '@/context/AuthContext';
 import { useAppNetwork } from '@/context/NetworkContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { getStockAccessStatus, isStockManagerApproved } from '@/utils/accountAccess';
 
 export type ActiveService = 'stock' | 'utility' | 'pos';
 
@@ -49,7 +51,10 @@ export const ServiceSwitcherSheet: React.FC<ServiceSwitcherSheetProps> = ({
   activeService,
   onClose,
 }) => {
+  const { profile } = useAuth();
   const { isStockBlocked, blockTitle, blockMessage } = useAppNetwork();
+  const stockApproved = isStockManagerApproved(profile);
+  const accessStatus = getStockAccessStatus(profile);
 
   const handleNavigate = (
     route: '/(tabs)/home' | '/utility' | '/companion' | '/?choose=true',
@@ -78,7 +83,14 @@ export const ServiceSwitcherSheet: React.FC<ServiceSwitcherSheetProps> = ({
             <View style={styles.list}>
               {SERVICES.map((item) => {
                 const isActive = item.key === activeService;
-                const isBlocked = item.key === 'stock' && isStockBlocked;
+                const isOfflineLocked = item.key === 'stock' && isStockBlocked;
+                const isApprovalLocked = item.key === 'stock' && !isStockBlocked && !stockApproved;
+                const isBlocked = isOfflineLocked || isApprovalLocked;
+                const statusBadgeLabel = isOfflineLocked
+                  ? 'Needs internet'
+                  : accessStatus === 'rejected'
+                    ? 'Access declined'
+                    : 'Pending approval';
                 return (
                   <TouchableOpacity
                     key={item.key}
@@ -101,7 +113,7 @@ export const ServiceSwitcherSheet: React.FC<ServiceSwitcherSheetProps> = ({
                         <Text style={styles.rowTitle}>{item.title}</Text>
                         {isBlocked ? (
                           <View style={styles.needsNetPill}>
-                            <Text style={styles.needsNetText}>Needs internet</Text>
+                            <Text style={styles.needsNetText}>{statusBadgeLabel}</Text>
                           </View>
                         ) : null}
                       </View>

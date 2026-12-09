@@ -3,33 +3,78 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 import { useAppNetwork } from '@/context/NetworkContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { getStockAccessStatus, isStockManagerApproved } from '@/utils/accountAccess';
 
 interface StockOfflineGateProps {
   children: React.ReactNode;
 }
 
 /**
- * Blocks Stock Manager routes whenever internet is unavailable or a cloud
- * connection error occurs, directing users cleanly to the offline workspaces.
+ * Blocks Stock Manager routes whenever internet is unavailable, a cloud connection
+ * error occurs, or the user has not yet been approved by an administrator.
  */
 export const StockOfflineGate: React.FC<StockOfflineGateProps> = ({ children }) => {
   const insets = useSafeAreaInsets();
+  const { profile, refreshProfile } = useAuth();
   const { isStockBlocked, blockTitle, blockMessage, retryConnection } = useAppNetwork();
   const [retrying, setRetrying] = useState(false);
-  const [stillOfflineMsg, setStillOfflineMsg] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
 
-  if (!isStockBlocked) {
+  const stockApproved = isStockManagerApproved(profile);
+  const accessStatus = getStockAccessStatus(profile);
+
+  if (!isStockBlocked && stockApproved) {
     return <>{children}</>;
   }
 
+  const isOfflineBlock = isStockBlocked;
+  const isRejected = !isOfflineBlock && accessStatus === 'rejected';
+
+  const cardTitle = isOfflineBlock
+    ? blockTitle
+    : isRejected
+      ? 'Stock Manager Access Declined'
+      : 'Approval Required';
+
+  const cardMessage = isOfflineBlock
+    ? blockMessage
+    : isRejected
+      ? 'Your access to Scanqivo Stock Manager was not approved. Please contact your administrator, or use the offline tools below.'
+      : 'Your account is waiting for administrator approval before you can use Scanqivo Stock Manager. Your QR & Barcode Studio and External POS Scanner are ready right now.';
+
+  const iconName = isOfflineBlock
+    ? 'cloud-offline-outline'
+    : isRejected
+      ? 'close-circle-outline'
+      : 'hourglass-outline';
+
+  const iconColor = isRejected ? COLORS.danger : COLORS.warning;
+  const iconBg = isRejected ? COLORS.dangerBg : COLORS.warningBg;
+
   const handleRetry = async () => {
     setRetrying(true);
-    setStillOfflineMsg(false);
-    const ok = await retryConnection();
-    if (!ok) {
-      setStillOfflineMsg(true);
+    setStatusNote(null);
+    if (isOfflineBlock) {
+      const ok = await retryConnection();
+      if (!ok) {
+        setStatusNote(
+          'Still no internet connection. Please turn on Wi-Fi or mobile data and try again.'
+        );
+      }
+    } else {
+      const updated = await refreshProfile();
+      if (!updated) {
+        setStatusNote('Unable to check status right now. Please try again in a moment.');
+      } else if (updated.stockAccess === 'rejected') {
+        setStatusNote('Your account is currently marked as declined by an administrator.');
+      } else if (updated.stockAccess !== 'approved') {
+        setStatusNote(
+          'Still waiting for administrator approval. It will unlock automatically once approved.'
+        );
+      }
     }
     setRetrying(false);
   };
@@ -45,19 +90,17 @@ export const StockOfflineGate: React.FC<StockOfflineGateProps> = ({ children }) 
       ]}
     >
       <View style={styles.card}>
-        <View style={styles.iconCircle}>
-          <Ionicons name="cloud-offline-outline" size={42} color={COLORS.warning} />
+        <View style={[styles.iconCircle, { backgroundColor: iconBg }]}>
+          <Ionicons name={iconName} size={42} color={iconColor} />
         </View>
 
-        <Text style={styles.title}>{blockTitle}</Text>
-        <Text style={styles.message}>{blockMessage}</Text>
+        <Text style={styles.title}>{cardTitle}</Text>
+        <Text style={styles.message}>{cardMessage}</Text>
 
-        {stillOfflineMsg ? (
+        {statusNote ? (
           <View style={styles.tipBanner}>
             <Ionicons name="information-circle-outline" size={16} color={COLORS.warning} />
-            <Text style={styles.tipText}>
-              Still no internet connection. Please turn on Wi-Fi or mobile data and try again.
-            </Text>
+            <Text style={styles.tipText}>{statusNote}</Text>
           </View>
         ) : null}
 
@@ -71,14 +114,18 @@ export const StockOfflineGate: React.FC<StockOfflineGateProps> = ({ children }) 
           ) : (
             <>
               <Ionicons name="refresh" size={18} color={COLORS.textOnPrimary} />
-              <Text style={styles.retryBtnText}>Try Again</Text>
+              <Text style={styles.retryBtnText}>
+                {isOfflineBlock ? 'Try Again' : 'Check Approval Status'}
+              </Text>
             </>
           )}
         </TouchableOpacity>
       </View>
 
       <View style={styles.offlineSection}>
-        <Text style={styles.sectionLabel}>Available Without Internet</Text>
+        <Text style={styles.sectionLabel}>
+          {isOfflineBlock ? 'Available Without Internet' : 'Available Right Now'}
+        </Text>
 
         <TouchableOpacity
           style={styles.toolBtn}

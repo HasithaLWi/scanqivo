@@ -19,6 +19,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { DEFAULT_CATEGORIES } from '@/services/categoryService';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import { getProductLimitReachedMessage } from '@/utils/accountAccess';
 import {
   QrCodeSvgRef,
   generateUniqueQrValue,
@@ -35,6 +36,8 @@ export default function ProductFormScreen() {
   const {
     products,
     categories,
+    productLimit,
+    limitReached,
     getProductById,
     addProduct,
     editProduct,
@@ -45,6 +48,7 @@ export default function ProductFormScreen() {
 
   const existing = productId ? getProductById(productId) : undefined;
   const isEditing = Boolean(existing);
+  const blockedByLimit = !isEditing && limitReached && productLimit !== null;
 
   const categoryOptions = useMemo(() => {
     const names =
@@ -130,6 +134,10 @@ export default function ProductFormScreen() {
   };
 
   const handleSave = async () => {
+    if (blockedByLimit && productLimit !== null) {
+      Alert.alert('Product Limit Reached', getProductLimitReachedMessage(productLimit));
+      return;
+    }
     if (!name.trim()) {
       Alert.alert('Validation', 'Product name is required.');
       return;
@@ -189,6 +197,15 @@ export default function ProductFormScreen() {
       <Stack.Screen options={{ title: isEditing ? 'Edit Product' : 'Add Product' }} />
 
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {blockedByLimit && productLimit !== null ? (
+          <View style={styles.limitBanner}>
+            <Ionicons name="alert-circle-outline" size={20} color={COLORS.danger} />
+            <Text style={styles.limitBannerText}>
+              {getProductLimitReachedMessage(productLimit)}
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.imageSection}>
           <View style={styles.imagePreview}>
             {previewUri ? (
@@ -419,15 +436,19 @@ export default function ProductFormScreen() {
         />
 
         <TouchableOpacity
-          style={[styles.saveBtn, saving && styles.disabledBtn]}
+          style={[styles.saveBtn, (saving || blockedByLimit) && styles.disabledBtn]}
           onPress={handleSave}
-          disabled={saving}
+          disabled={saving || blockedByLimit}
         >
           {saving ? (
             <ActivityIndicator color={COLORS.textOnPrimary} />
           ) : (
             <Text style={styles.saveBtnText}>
-              {isEditing ? 'Save Changes' : 'Add to Inventory'}
+              {blockedByLimit
+                ? 'Product Limit Reached'
+                : isEditing
+                  ? 'Save Changes'
+                  : 'Add to Inventory'}
             </Text>
           )}
         </TouchableOpacity>
@@ -441,6 +462,22 @@ const styles = StyleSheet.create({
   content: {
     padding: SPACING.lg,
     paddingBottom: 40,
+  },
+  limitBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: COLORS.dangerBg,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  limitBannerText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.danger,
+    lineHeight: 18,
   },
   imageSection: {
     alignItems: 'center',

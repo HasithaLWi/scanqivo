@@ -38,6 +38,11 @@ import { isToday } from '../utils/formatters';
 import { useAuth } from './AuthContext';
 import { useAppNetwork } from './NetworkContext';
 import { isCloudNetworkError, toUserFriendlyError } from '../utils/networkErrors';
+import {
+  getProductLimitReachedMessage,
+  isProductLimitReached,
+  isStockManagerApproved,
+} from '../utils/accountAccess';
 
 export interface InventoryStats {
   totalProducts: number;
@@ -57,6 +62,8 @@ interface InventoryContextValue {
   loading: boolean;
   error: string | null;
   stats: InventoryStats;
+  productLimit: number | null;
+  limitReached: boolean;
   getProductById: (productId: string) => Product | undefined;
   addProduct: (input: ProductInput, localImageUri?: string | null) => Promise<string>;
   editProduct: (
@@ -88,8 +95,9 @@ interface InventoryContextValue {
 const InventoryContext = createContext<InventoryContextValue | undefined>(undefined);
 
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { retryNonce, reportCloudError } = useAppNetwork();
+  const stockApproved = isStockManagerApproved(profile);
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
@@ -104,7 +112,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const clearError = useCallback(() => setError(null), []);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !stockApproved) {
       setProducts([]);
       setCategories([]);
       setScanHistory([]);
@@ -181,7 +189,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubScans();
       unsubMovements();
     };
-  }, [user, retryNonce, reportCloudError]);
+  }, [user, stockApproved, retryNonce, reportCloudError]);
 
   const stats = useMemo<InventoryStats>(() => {
     const totalProducts = products.length;
@@ -230,9 +238,18 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [reportCloudError]
   );
 
+  const productLimit = typeof profile?.productLimit === 'number' ? profile.productLimit : null;
+  const limitReached = isProductLimitReached(profile, products.length);
+
   const addProduct = useCallback(
     async (input: ProductInput, localImageUri?: string | null): Promise<string> => {
       if (!user) throw new Error('Please sign in to continue.');
+      if (!stockApproved) {
+        throw new Error('Stock Manager access is waiting for administrator approval.');
+      }
+      if (isProductLimitReached(profile, products.length) && typeof profile?.productLimit === 'number') {
+        throw new Error(getProductLimitReachedMessage(profile.productLimit));
+      }
       setError(null);
       const newDocRef = doc(collection(db, 'users', user.uid, 'products'));
       const productId = newDocRef.id;
@@ -249,7 +266,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             imageUrl: uploaded?.imageUrl ?? input.imageUrl ?? null,
             imagePath: uploaded?.imagePath ?? input.imagePath ?? null,
           },
-          productId
+          productId,
+          products.length
         );
         return productId;
       } catch (err) {
@@ -259,7 +277,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         throw handleMutationError(err, 'Unable to save product right now.');
       }
     },
-    [user, handleMutationError]
+    [user, stockApproved, profile, products.length, handleMutationError]
   );
 
   const editProduct = useCallback(
@@ -305,12 +323,12 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!user) throw new Error('Please sign in to continue.');
       setError(null);
       try {
-        await deleteProduct(user.uid, product);
+        await deleteProduct(user.uid, product, products.length);
       } catch (err) {
         throw handleMutationError(err, 'Unable to delete product right now.');
       }
     },
-    [user, handleMutationError]
+    [user, products.length, handleMutationError]
   );
 
   const adjustStock = useCallback(
@@ -431,6 +449,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       stats,
+      productLimit,
+      limitReached,
       getProductById,
       addProduct,
       editProduct,
@@ -453,6 +473,8 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       stats,
+      productLimit,
+      limitReached,
       getProductById,
       addProduct,
       editProduct,

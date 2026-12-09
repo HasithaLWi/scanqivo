@@ -33,6 +33,13 @@ jobs:
               ;;
           esac
 
+          case "$APK_URL" in
+            *expo.dev/accounts/*/builds/*|*expo.dev/install/*)
+              echo "::error::You pasted an Expo dashboard/install webpage URL, not the direct APK URL. Copy the https://expo.dev/artifacts/eas/....apk link instead (right-click Download on expo.dev -> Copy link address, or run: npx eas-cli@latest build:list --platform android --limit 1)."
+              exit 1
+              ;;
+          esac
+
           SAFE_TAG=$(printf '%s' "$TAG_NAME" | tr -cd 'A-Za-z0-9._-')
           if [ -z "$SAFE_TAG" ]; then
             echo "::error::Invalid release tag"

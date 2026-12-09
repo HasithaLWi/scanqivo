@@ -14,11 +14,23 @@ import { router } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useInventory } from '@/context/InventoryContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
+import {
+  formatProductQuotaLabel,
+  getStockAccessBadgeInfo,
+  getStockAccessStatus,
+} from '@/utils/accountAccess';
 import { formatCurrency } from '@/utils/formatters';
 
 export default function ProfileScreen() {
   const { profile, user, updateDisplayName, logout, loading } = useAuth();
   const { stats } = useInventory();
+  const accessBadge = getStockAccessBadgeInfo(getStockAccessStatus(profile));
+  const accessColors =
+    accessBadge.tone === 'success'
+      ? { bg: COLORS.primaryLight, text: COLORS.primaryDark }
+      : accessBadge.tone === 'danger'
+        ? { bg: COLORS.dangerBg, text: COLORS.danger }
+        : { bg: COLORS.warningBg, text: COLORS.warning };
 
   const [editing, setEditing] = useState(false);
   const [nameInput, setNameInput] = useState(profile?.name || '');
@@ -81,13 +93,26 @@ export default function ProfileScreen() {
         )}
 
         <Text style={styles.email}>{user?.email}</Text>
-        <View style={styles.roleBadge}>
-          <Text style={styles.roleText}>Owner Account</Text>
+        <View style={styles.badgeRow}>
+          <View style={styles.roleBadge}>
+            <Text style={styles.roleText}>Owner Account</Text>
+          </View>
+          <View style={[styles.roleBadge, { backgroundColor: accessColors.bg }]}>
+            <Text style={[styles.roleText, { color: accessColors.text }]}>
+              {accessBadge.label}
+            </Text>
+          </View>
         </View>
       </View>
 
       <View style={styles.summaryCard}>
         <Text style={styles.sectionTitle}>Inventory Summary</Text>
+        <View style={styles.summaryRow}>
+          <Text style={styles.summaryLabel}>Product Quota</Text>
+          <Text style={styles.summaryValue}>
+            {formatProductQuotaLabel(profile, stats.totalProducts)}
+          </Text>
+        </View>
         <View style={styles.summaryRow}>
           <Text style={styles.summaryLabel}>Total Products</Text>
           <Text style={styles.summaryValue}>{stats.totalProducts}</Text>
@@ -171,8 +196,14 @@ const styles = StyleSheet.create({
   },
   saveSmallText: { color: COLORS.textOnPrimary, fontWeight: '700' },
   email: { fontSize: 14, color: COLORS.textSecondary, marginTop: 4 },
-  roleBadge: {
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
     marginTop: SPACING.sm,
+  },
+  roleBadge: {
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: 12,
     paddingVertical: 4,

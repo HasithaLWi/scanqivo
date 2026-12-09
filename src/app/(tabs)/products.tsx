@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Image,
   ScrollView,
@@ -15,12 +16,14 @@ import { router } from 'expo-router';
 import { useInventory } from '@/context/InventoryContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 import { Product } from '@/types/models';
+import { getProductLimitReachedMessage } from '@/utils/accountAccess';
 import { formatCurrency } from '@/utils/formatters';
 
 const PAGE_SIZE = 20;
 
 export default function ProductsScreen() {
-  const { products, categories: storedCategories, loading } = useInventory();
+  const { products, categories: storedCategories, loading, productLimit, limitReached } =
+    useInventory();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const filterKey = `${selectedCategory}::${search.trim().toLowerCase()}`;
@@ -151,6 +154,21 @@ export default function ProductsScreen() {
             );
           })}
         </ScrollView>
+
+        {productLimit !== null ? (
+          <View style={[styles.quotaBar, limitReached && styles.quotaBarFull]}>
+            <Ionicons
+              name={limitReached ? 'alert-circle-outline' : 'layers-outline'}
+              size={14}
+              color={limitReached ? COLORS.danger : COLORS.primaryDark}
+            />
+            <Text style={[styles.quotaText, limitReached && styles.quotaTextFull]}>
+              {limitReached
+                ? `Product limit reached (${products.length} / ${productLimit})`
+                : `Product quota: ${products.length} / ${productLimit} used`}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       {loading ? (
@@ -197,9 +215,15 @@ export default function ProductsScreen() {
       )}
 
       <TouchableOpacity
-        style={styles.fab}
+        style={[styles.fab, limitReached && styles.fabDisabled]}
         activeOpacity={0.9}
-        onPress={() => router.push('/products/form')}
+        onPress={() => {
+          if (limitReached && productLimit !== null) {
+            Alert.alert('Product Limit Reached', getProductLimitReachedMessage(productLimit));
+            return;
+          }
+          router.push('/products/form');
+        }}
       >
         <Ionicons name="add" size={30} color={COLORS.textOnPrimary} />
       </TouchableOpacity>
@@ -371,5 +395,30 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
+  },
+  fabDisabled: {
+    backgroundColor: COLORS.textMuted,
+  },
+  quotaBar: {
+    marginTop: SPACING.sm,
+    marginHorizontal: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 6,
+    borderRadius: RADIUS.sm,
+  },
+  quotaBarFull: {
+    backgroundColor: COLORS.dangerBg,
+  },
+  quotaText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: COLORS.primaryDark,
+  },
+  quotaTextFull: {
+    color: COLORS.danger,
   },
 });
