@@ -1,8 +1,9 @@
 import React from 'react';
-import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { SafeBottomSheet } from '@/components/SafeBottomSheet';
+import { useAppNetwork } from '@/context/NetworkContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 
 export type ActiveService = 'stock' | 'utility' | 'pos';
@@ -48,7 +49,16 @@ export const ServiceSwitcherSheet: React.FC<ServiceSwitcherSheetProps> = ({
   activeService,
   onClose,
 }) => {
-  const handleNavigate = (route: '/(tabs)/home' | '/utility' | '/companion' | '/?choose=true') => {
+  const { isStockBlocked, blockTitle, blockMessage } = useAppNetwork();
+
+  const handleNavigate = (
+    route: '/(tabs)/home' | '/utility' | '/companion' | '/?choose=true',
+    key?: ActiveService
+  ) => {
+    if (key === 'stock' && isStockBlocked) {
+      Alert.alert(blockTitle, blockMessage);
+      return;
+    }
     onClose();
     router.replace(route);
   };
@@ -68,11 +78,16 @@ export const ServiceSwitcherSheet: React.FC<ServiceSwitcherSheetProps> = ({
             <View style={styles.list}>
               {SERVICES.map((item) => {
                 const isActive = item.key === activeService;
+                const isBlocked = item.key === 'stock' && isStockBlocked;
                 return (
                   <TouchableOpacity
                     key={item.key}
-                    style={[styles.row, isActive && styles.rowActive]}
-                    onPress={() => handleNavigate(item.route)}
+                    style={[
+                      styles.row,
+                      isActive && styles.rowActive,
+                      isBlocked && styles.rowBlocked,
+                    ]}
+                    onPress={() => handleNavigate(item.route, item.key)}
                   >
                     <View style={[styles.iconBox, isActive && styles.iconBoxActive]}>
                       <Ionicons
@@ -82,10 +97,19 @@ export const ServiceSwitcherSheet: React.FC<ServiceSwitcherSheetProps> = ({
                       />
                     </View>
                     <View style={styles.flex}>
-                      <Text style={styles.rowTitle}>{item.title}</Text>
+                      <View style={styles.rowTitleWrap}>
+                        <Text style={styles.rowTitle}>{item.title}</Text>
+                        {isBlocked ? (
+                          <View style={styles.needsNetPill}>
+                            <Text style={styles.needsNetText}>Needs internet</Text>
+                          </View>
+                        ) : null}
+                      </View>
                       <Text style={styles.rowSub}>{item.subtitle}</Text>
                     </View>
-                    {isActive ? (
+                    {isBlocked ? (
+                      <Ionicons name="lock-closed-outline" size={20} color={COLORS.warning} />
+                    ) : isActive ? (
                       <Ionicons name="checkmark-circle" size={22} color={COLORS.primary} />
                     ) : (
                       <Ionicons name="chevron-forward" size={18} color={COLORS.textMuted} />
@@ -138,6 +162,9 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
     borderColor: COLORS.primary,
   },
+  rowBlocked: {
+    opacity: 0.65,
+  },
   iconBox: {
     width: 42,
     height: 42,
@@ -148,7 +175,15 @@ const styles = StyleSheet.create({
   },
   iconBoxActive: { backgroundColor: COLORS.primary },
   flex: { flex: 1 },
+  rowTitleWrap: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
   rowTitle: { fontSize: 15, fontWeight: '700', color: COLORS.textPrimary },
+  needsNetPill: {
+    backgroundColor: COLORS.warningBg,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: RADIUS.full,
+  },
+  needsNetText: { fontSize: 10, fontWeight: '700', color: COLORS.warning },
   rowSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2 },
   hubBtn: {
     marginTop: SPACING.md,

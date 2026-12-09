@@ -5,7 +5,7 @@
     "scheme": "scanqivo",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/android-icon-foreground.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
@@ -57,7 +57,9 @@
         {
           "photosPermission": "Allow Scanqivo to access your photos.",
           "savePhotosPermission": "Allow Scanqivo to save generated QR images to your gallery.",
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ]
     ],

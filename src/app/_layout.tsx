@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { InventoryProvider } from '@/context/InventoryContext';
+import { NetworkProvider } from '@/context/NetworkContext';
 import { PosCompanionProvider } from '@/context/PosCompanionContext';
 import { COLORS } from '@/theme/colors';
 
@@ -47,14 +48,16 @@ function RootStackNavigator() {
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AuthProvider>
-        <InventoryProvider>
-          <PosCompanionProvider>
-            <StatusBar style="light" />
-            <RootStackNavigator />
-          </PosCompanionProvider>
-        </InventoryProvider>
-      </AuthProvider>
+      <NetworkProvider>
+        <AuthProvider>
+          <InventoryProvider>
+            <PosCompanionProvider>
+              <StatusBar style="light" />
+              <RootStackNavigator />
+            </PosCompanionProvider>
+          </InventoryProvider>
+        </AuthProvider>
+      </NetworkProvider>
     </SafeAreaProvider>
   );
 }

@@ -36,15 +36,17 @@ function mapFirebaseAuthError(err: unknown): string {
     case 'auth/user-not-found':
     case 'auth/wrong-password':
     case 'auth/invalid-credential':
-      return 'Invalid email or password.';
+      return 'Incorrect email or password. Please check and try again.';
     case 'auth/email-already-in-use':
       return 'An account with this email already exists.';
     case 'auth/weak-password':
-      return 'Password should be at least 6 characters.';
+      return 'Please choose a stronger password (at least 6 characters).';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/network-request-failed':
-      return 'Network error. Please check your internet connection.';
+      return 'No internet connection. Please connect to the internet and try again.';
     default:
-      return (err as Error)?.message || 'Authentication failed. Please try again.';
+      return 'Unable to sign in right now. Please check your connection and try again.';
   }
 }
 

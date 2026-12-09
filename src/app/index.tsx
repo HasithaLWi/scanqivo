@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Image,
   ScrollView,
   StyleSheet,
@@ -10,10 +11,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Network from 'expo-network';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/context/AuthContext';
 import { useInventory } from '@/context/InventoryContext';
+import { useAppNetwork } from '@/context/NetworkContext';
 import { usePosCompanion } from '@/context/PosCompanionContext';
 import {
   getAutoOpenStockManager,
@@ -27,6 +30,7 @@ export default function WorkspaceHubScreen() {
   const { profile } = useAuth();
   const { stats } = useInventory();
   const { config: posConfig, status: posStatus } = usePosCompanion();
+  const { isStockBlocked, blockTitle, blockMessage, retryConnection } = useAppNetwork();
 
   const [checkingPref, setCheckingPref] = useState(choose !== 'true');
   const [autoOpenStock, setAutoOpenStock] = useState(false);
@@ -34,10 +38,16 @@ export default function WorkspaceHubScreen() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const enabled = await getAutoOpenStockManager();
+      const [enabled, netState] = await Promise.all([
+        getAutoOpenStockManager(),
+        Network.getNetworkStateAsync().catch(() => null),
+      ]);
       if (!active) return;
       setAutoOpenStock(enabled);
-      if (enabled && choose !== 'true') {
+      const offline = netState
+        ? netState.isConnected === false || netState.isInternetReachable === false
+        : false;
+      if (enabled && choose !== 'true' && !offline) {
         router.replace('/(tabs)/home');
         return;
       }
@@ -96,19 +106,45 @@ export default function WorkspaceHubScreen() {
       >
         <Text style={styles.sectionHeading}>Choose Workspace</Text>
 
+        {isStockBlocked ? (
+          <TouchableOpacity
+            style={styles.offlineBanner}
+            activeOpacity={0.85}
+            onPress={() => void retryConnection()}
+          >
+            <Ionicons name="cloud-offline-outline" size={20} color={COLORS.warning} />
+            <View style={styles.flex}>
+              <Text style={styles.offlineBannerTitle}>{blockTitle}</Text>
+              <Text style={styles.offlineBannerSub}>
+                Stock Manager is paused until internet returns. QR & Barcode Studio and External POS Scanner work normally.
+              </Text>
+            </View>
+            <Ionicons name="refresh" size={18} color={COLORS.warning} />
+          </TouchableOpacity>
+        ) : null}
+
         {/* Primary / Prioritized Main Feature */}
         <TouchableOpacity
-          style={styles.heroCard}
+          style={[styles.heroCard, isStockBlocked && styles.heroCardBlocked]}
           activeOpacity={0.92}
-          onPress={() => router.replace('/(tabs)/home')}
+          onPress={() => {
+            if (isStockBlocked) {
+              Alert.alert(blockTitle, blockMessage);
+              return;
+            }
+            router.replace('/(tabs)/home');
+          }}
         >
           <View style={styles.heroTop}>
-            {/* <View style={styles.heroBadge}>
-              <Ionicons name="star" size={13} color={COLORS.primaryDark} />
-              <Text style={styles.heroBadgeText}>MAIN FEATURE</Text>
-            </View> */}
             <Text style={styles.heroTitle}>Scanqivo Stock Manager</Text>
-            <Ionicons name="arrow-forward-circle" size={28} color={COLORS.textOnPrimary} />
+            {isStockBlocked ? (
+              <View style={styles.offlinePill}>
+                <Ionicons name="lock-closed" size={12} color={COLORS.warning} />
+                <Text style={styles.offlinePillText}>Needs Internet</Text>
+              </View>
+            ) : (
+              <Ionicons name="arrow-forward-circle" size={28} color={COLORS.textOnPrimary} />
+            )}
           </View>
 
 
@@ -257,6 +293,32 @@ const styles = StyleSheet.create({
     elevation: 4,
     gap: 10,
   },
+  heroCardBlocked: {
+    backgroundColor: '#475569',
+    opacity: 0.9,
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: COLORS.warningBg,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  offlineBannerTitle: { fontSize: 13, fontWeight: '800', color: COLORS.warning },
+  offlineBannerSub: { fontSize: 12, color: COLORS.textSecondary, marginTop: 2, lineHeight: 16 },
+  offlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.warningBg,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: RADIUS.full,
+  },
+  offlinePillText: { fontSize: 11, fontWeight: '700', color: COLORS.warning },
   heroTop: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -36,6 +36,8 @@ import {
 } from '../types/models';
 import { isToday } from '../utils/formatters';
 import { useAuth } from './AuthContext';
+import { useAppNetwork } from './NetworkContext';
+import { isCloudNetworkError, toUserFriendlyError } from '../utils/networkErrors';
 
 export interface InventoryStats {
   totalProducts: number;
@@ -87,6 +89,7 @@ const InventoryContext = createContext<InventoryContextValue | undefined>(undefi
 
 export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
+  const { retryNonce, reportCloudError } = useAppNetwork();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
@@ -110,14 +113,23 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return;
     }
 
-    seedDefaultCategoriesIfNeeded(user.uid).catch((err) =>
-      console.warn('Category seed error:', (err as Error).message)
-    );
+    const handleListenerError = (err: Error, fallback: string) => {
+      if (isCloudNetworkError(err)) {
+        reportCloudError(err);
+      }
+      setError(toUserFriendlyError(err, fallback));
+    };
+
+    seedDefaultCategoriesIfNeeded(user.uid).catch((err) => {
+      if (isCloudNetworkError(err)) {
+        reportCloudError(err);
+      }
+    });
 
     const unsubCategories = subscribeToCategories(
       user.uid,
       setCategories,
-      (err) => console.warn('Categories listener error:', err.message)
+      (err) => handleListenerError(err, 'Unable to load categories right now.')
     );
 
     setLoading(true);
@@ -143,7 +155,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       },
       (err) => {
-        setError(err.message);
+        handleListenerError(err, 'Unable to load your inventory right now.');
         setLoading(false);
       }
     );
@@ -151,13 +163,13 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const unsubScans = subscribeToScanHistory(
       user.uid,
       setScanHistory,
-      (err) => console.warn('Scan history listener error:', err.message)
+      (err) => handleListenerError(err, 'Unable to load scan history right now.')
     );
 
     const unsubMovements = subscribeToStockMovements(
       user.uid,
       setStockMovements,
-      (err) => console.warn('Stock movements listener error:', err.message)
+      (err) => handleListenerError(err, 'Unable to load stock movements right now.')
     );
 
     void pruneScanHistory(user.uid);
@@ -169,7 +181,7 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       unsubScans();
       unsubMovements();
     };
-  }, [user]);
+  }, [user, retryNonce, reportCloudError]);
 
   const stats = useMemo<InventoryStats>(() => {
     const totalProducts = products.length;
@@ -206,19 +218,30 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [products]
   );
 
+  const handleMutationError = useCallback(
+    (err: unknown, fallback: string): Error => {
+      if (isCloudNetworkError(err)) {
+        reportCloudError(err);
+      }
+      const friendly = toUserFriendlyError(err, fallback);
+      setError(friendly);
+      return new Error(friendly);
+    },
+    [reportCloudError]
+  );
+
   const addProduct = useCallback(
     async (input: ProductInput, localImageUri?: string | null): Promise<string> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
       const newDocRef = doc(collection(db, 'users', user.uid, 'products'));
       const productId = newDocRef.id;
 
       let uploaded: { imageUrl: string; imagePath: string } | null = null;
-      if (localImageUri) {
-        uploaded = await uploadProductImage(user.uid, productId, localImageUri);
-      }
-
       try {
+        if (localImageUri) {
+          uploaded = await uploadProductImage(user.uid, productId, localImageUri);
+        }
         await createProduct(
           user.uid,
           {
@@ -233,12 +256,10 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (uploaded?.imagePath) {
           await deleteProductImage(uploaded.imagePath);
         }
-        const msg = (err as Error).message;
-        setError(msg);
-        throw err;
+        throw handleMutationError(err, 'Unable to save product right now.');
       }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const editProduct = useCallback(
@@ -247,21 +268,20 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       input: ProductInput,
       newLocalImageUri?: string | null
     ): Promise<void> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
 
       let imageUrl = input.imageUrl !== undefined ? input.imageUrl : product.imageUrl;
       let imagePath = input.imagePath !== undefined ? input.imagePath : product.imagePath;
       let uploadedPath: string | null = null;
 
-      if (newLocalImageUri) {
-        const uploaded = await uploadProductImage(user.uid, product.id, newLocalImageUri);
-        imageUrl = uploaded.imageUrl;
-        imagePath = uploaded.imagePath;
-        uploadedPath = uploaded.imagePath;
-      }
-
       try {
+        if (newLocalImageUri) {
+          const uploaded = await uploadProductImage(user.uid, product.id, newLocalImageUri);
+          imageUrl = uploaded.imageUrl;
+          imagePath = uploaded.imagePath;
+          uploadedPath = uploaded.imagePath;
+        }
         await updateProduct(user.uid, product.id, product.barcode, {
           ...input,
           imageUrl,
@@ -274,27 +294,23 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (uploadedPath) {
           await deleteProductImage(uploadedPath);
         }
-        const msg = (err as Error).message;
-        setError(msg);
-        throw err;
+        throw handleMutationError(err, 'Unable to update product right now.');
       }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const removeProduct = useCallback(
     async (product: Product): Promise<void> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
       try {
         await deleteProduct(user.uid, product);
       } catch (err) {
-        const msg = (err as Error).message;
-        setError(msg);
-        throw err;
+        throw handleMutationError(err, 'Unable to delete product right now.');
       }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const adjustStock = useCallback(
@@ -304,44 +320,54 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       amount: number,
       note: string
     ): Promise<void> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
       try {
         await adjustProductStock(user.uid, productId, movementType, amount, note);
       } catch (err) {
-        const msg = (err as Error).message;
-        setError(msg);
-        throw err;
+        throw handleMutationError(err, 'Unable to update stock right now.');
       }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const addCategory = useCallback(
     async (name: string): Promise<Category> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
-      return createCategoryDoc(user.uid, name);
+      try {
+        return await createCategoryDoc(user.uid, name);
+      } catch (err) {
+        throw handleMutationError(err, 'Unable to create category right now.');
+      }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const renameCategory = useCallback(
     async (category: Category, newName: string): Promise<void> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
-      await updateCategoryDoc(user.uid, category, newName);
+      try {
+        await updateCategoryDoc(user.uid, category, newName);
+      } catch (err) {
+        throw handleMutationError(err, 'Unable to rename category right now.');
+      }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const removeCategory = useCallback(
     async (category: Category): Promise<void> => {
-      if (!user) throw new Error('You must be logged in.');
+      if (!user) throw new Error('Please sign in to continue.');
       setError(null);
-      await deleteCategoryDoc(user.uid, category);
+      try {
+        await deleteCategoryDoc(user.uid, category);
+      } catch (err) {
+        throw handleMutationError(err, 'Unable to delete category right now.');
+      }
     },
-    [user]
+    [user, handleMutationError]
   );
 
   const lookupBarcode = useCallback(
@@ -359,11 +385,15 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (memByBarcode) return memByBarcode;
 
       if (!user) return null;
-      const productId = await findProductIdByBarcode(user.uid, trimmed);
-      if (!productId) return null;
-      return products.find((p) => p.id === productId) ?? null;
+      try {
+        const productId = await findProductIdByBarcode(user.uid, trimmed);
+        if (!productId) return null;
+        return products.find((p) => p.id === productId) ?? null;
+      } catch (err) {
+        throw handleMutationError(err, 'Unable to look up this code right now.');
+      }
     },
-    [products, user]
+    [products, user, handleMutationError]
   );
 
   const recordScan = useCallback(
@@ -374,16 +404,22 @@ export const InventoryProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }): Promise<void> => {
       if (!user) return;
       const result: ScanResultStatus = payload.product ? 'found' : 'not_found';
-      await logScanHistory(user.uid, {
-        scannedValue: payload.scannedValue,
-        scanType: payload.scanType,
-        productId: payload.product?.id ?? null,
-        productName: payload.product?.name ?? null,
-        productImageUrl: payload.product?.imageUrl ?? null,
-        result,
-      });
+      try {
+        await logScanHistory(user.uid, {
+          scannedValue: payload.scannedValue,
+          scanType: payload.scanType,
+          productId: payload.product?.id ?? null,
+          productName: payload.product?.name ?? null,
+          productImageUrl: payload.product?.imageUrl ?? null,
+          result,
+        });
+      } catch (err) {
+        if (isCloudNetworkError(err)) {
+          reportCloudError(err);
+        }
+      }
     },
-    [user]
+    [user, reportCloudError]
   );
 
   const value = useMemo<InventoryContextValue>(

@@ -4,6 +4,7 @@ import { Tabs, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { ServiceSwitcherSheet } from '@/components/ServiceSwitcherSheet';
+import { StockOfflineGate } from '@/components/StockOfflineGate';
 import { COLORS, RADIUS } from '@/theme/colors';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -125,7 +126,7 @@ export default function TabsLayout() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
   return (
-    <>
+    <StockOfflineGate>
       <Tabs
         screenOptions={{
           headerStyle: { backgroundColor: COLORS.primaryDark },
@@ -231,6 +232,6 @@ export default function TabsLayout() {
         activeService="stock"
         onClose={() => setSwitcherOpen(false)}
       />
-    </>
+    </StockOfflineGate>
   );
 }

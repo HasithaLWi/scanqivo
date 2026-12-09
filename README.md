@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets\android-icon-foreground.png" alt="Scanqivo Logo" width="120" />
+<img src="assets\icon-for-readme.webp" alt="Scanqivo Logo" width="120" />
 
 # Scanqivo
 

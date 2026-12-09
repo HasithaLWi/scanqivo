@@ -4,6 +4,7 @@ import {
   Alert,
   Linking,
   Modal,
+  Platform,
   ScrollView,
   Share,
   StyleSheet,
@@ -12,9 +13,16 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
+import {
+  BarcodeScanningResult,
+  BarcodeType,
+  CameraView,
+  scanFromURLAsync,
+  useCameraPermissions,
+} from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import QRCode from 'react-native-qrcode-svg';
 import { SafeBottomSheet } from '@/components/SafeBottomSheet';
@@ -87,11 +95,22 @@ function describeDecodedValue(raw: string): DecodedDetails {
   };
 }
 
+const STUDIO_BARCODE_TYPES: BarcodeType[] = [
+  'qr',
+  'ean13',
+  'ean8',
+  'upc_a',
+  'upc_e',
+  'code128',
+  'code39',
+];
+
 export default function QrBarcodeStudioScreen() {
   const [permission, requestPermission] = useCameraPermissions();
 
   const [activeTab, setActiveTab] = useState<UtilityTab>('scan');
   const [torch, setTorch] = useState(false);
+  const [scanningImage, setScanningImage] = useState(false);
   const [scannedResult, setScannedResult] = useState<{ data: string; type: string } | null>(null);
   const [copiedFlag, setCopiedFlag] = useState(false);
 
@@ -110,18 +129,59 @@ export default function QrBarcodeStudioScreen() {
     [scannedResult]
   );
 
+  const applyScannedResult = useCallback(async (res: BarcodeScanningResult) => {
+    const trimmed = res.data?.trim();
+    if (!trimmed) return false;
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setCopiedFlag(false);
+    setScannedResult({
+      data: trimmed,
+      type: String(res.type || 'code').toUpperCase(),
+    });
+    return true;
+  }, []);
+
   const handleBarCodeScanned = useCallback(
     async (res: BarcodeScanningResult) => {
-      if (scannedResult || !res.data?.trim()) return;
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setCopiedFlag(false);
-      setScannedResult({
-        data: res.data.trim(),
-        type: String(res.type || 'code').toUpperCase(),
-      });
+      if (scannedResult || scanningImage) return;
+      await applyScannedResult(res);
     },
-    [scannedResult]
+    [scannedResult, scanningImage, applyScannedResult]
   );
+
+  const handlePickQrImage = useCallback(async () => {
+    if (scanningImage) return;
+    try {
+      const picked = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+      });
+      if (picked.canceled || !picked.assets?.[0]?.uri) return;
+
+      setScanningImage(true);
+      const supportedTypes: BarcodeType[] =
+        Platform.OS === 'ios' ? ['qr'] : STUDIO_BARCODE_TYPES;
+      const results = await scanFromURLAsync(picked.assets[0].uri, supportedTypes);
+      const validResult = results.find((item) => Boolean(item.data?.trim()));
+
+      if (!validResult || !(await applyScannedResult(validResult))) {
+        Alert.alert(
+          'No Code Found',
+          Platform.OS === 'ios'
+            ? 'No readable QR code was found in that image. Try a clearer photo or crop closer to the QR code.'
+            : 'No readable QR code or barcode was found in that image. Try a clearer, well-lit image.'
+        );
+      }
+    } catch {
+      Alert.alert(
+        'Unable to Scan Image',
+        'Could not read a code from that image. Please choose another photo or scan using the camera.'
+      );
+    } finally {
+      setScanningImage(false);
+    }
+  }, [scanningImage, applyScannedResult]);
 
   const handleCopy = async (value: string) => {
     await Clipboard.setStringAsync(value);
@@ -211,6 +271,20 @@ export default function QrBarcodeStudioScreen() {
               <TouchableOpacity style={styles.primaryBtn} onPress={requestPermission}>
                 <Text style={styles.primaryBtnText}>Allow Camera</Text>
               </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.uploadPermBtn}
+                onPress={() => void handlePickQrImage()}
+                disabled={scanningImage}
+              >
+                {scanningImage ? (
+                  <ActivityIndicator size="small" color={COLORS.primaryDark} />
+                ) : (
+                  <Ionicons name="images-outline" size={18} color={COLORS.primaryDark} />
+                )}
+                <Text style={styles.uploadPermBtnText}>
+                  {scanningImage ? 'Scanning Image...' : 'Upload QR Image'}
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : (
             <View style={styles.cameraContainer}>
@@ -219,9 +293,11 @@ export default function QrBarcodeStudioScreen() {
                 facing="back"
                 enableTorch={torch}
                 barcodeScannerSettings={{
-                  barcodeTypes: ['qr', 'ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
+                  barcodeTypes: STUDIO_BARCODE_TYPES,
                 }}
-                onBarcodeScanned={scannedResult ? undefined : handleBarCodeScanned}
+                onBarcodeScanned={
+                  scannedResult || scanningImage ? undefined : handleBarCodeScanned
+                }
               />
               <TouchableOpacity
                 style={styles.torchBtn}
@@ -235,6 +311,21 @@ export default function QrBarcodeStudioScreen() {
               </TouchableOpacity>
               <View style={styles.viewfinder} />
               <Text style={styles.camHint}>Point at any QR code or barcode to decode</Text>
+              <TouchableOpacity
+                style={styles.uploadCamBtn}
+                onPress={() => void handlePickQrImage()}
+                disabled={scanningImage}
+                activeOpacity={0.85}
+              >
+                {scanningImage ? (
+                  <ActivityIndicator size="small" color={COLORS.textOnPrimary} />
+                ) : (
+                  <Ionicons name="images-outline" size={18} color={COLORS.textOnPrimary} />
+                )}
+                <Text style={styles.uploadCamBtnText}>
+                  {scanningImage ? 'Scanning Image...' : 'Upload QR from Gallery'}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -548,6 +639,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: RADIUS.full,
+  },
+  uploadCamBtn: {
+    marginTop: SPACING.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.28)',
+  },
+  uploadCamBtnText: {
+    color: COLORS.textOnPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  uploadPermBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: COLORS.primaryLight,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: RADIUS.full,
+  },
+  uploadPermBtnText: {
+    color: COLORS.primaryDark,
+    fontSize: 14,
+    fontWeight: '700',
   },
   genContent: { padding: SPACING.lg, gap: SPACING.md },
   presetRow: { gap: 8 },

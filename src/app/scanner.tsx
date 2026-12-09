@@ -12,7 +12,9 @@ import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeBottomSheet } from '@/components/SafeBottomSheet';
+import { StockOfflineGate } from '@/components/StockOfflineGate';
 import { useInventory } from '@/context/InventoryContext';
+import { useAppNetwork } from '@/context/NetworkContext';
 import { COLORS, RADIUS, SPACING } from '@/theme/colors';
 import { ScanType } from '@/types/models';
 
@@ -22,6 +24,7 @@ export default function ScannerScreen() {
   const insets = useSafeAreaInsets();
 
   const { lookupBarcode, recordScan, setPendingFormScan } = useInventory();
+  const { isStockBlocked } = useAppNetwork();
   const [permission, requestPermission] = useCameraPermissions();
 
   const [torch, setTorch] = useState(false);
@@ -81,6 +84,14 @@ export default function ScannerScreen() {
     processingRef.current = false;
     setPaused(false);
   };
+
+  if (isStockBlocked) {
+    return (
+      <StockOfflineGate>
+        <View />
+      </StockOfflineGate>
+    );
+  }
 
   if (!permission) {
     return (
